@@ -1,0 +1,59 @@
+{
+  "name": "@housekey/home-assistant",
+  "version": "0.1.0",
+  "description": "A Housekey module that shows Home Assistant devices in your family's apps: live state, actions and notifications, without a Home Assistant account per person.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/UseHousekey/housekey-home-assistant.git"
+  },
+  "homepage": "https://github.com/UseHousekey/housekey-home-assistant#readme",
+  "bugs": {
+    "url": "https://github.com/UseHousekey/housekey-home-assistant/issues"
+  },
+  "keywords": [
+    "housekey",
+    "home-assistant"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "docs"
+  ],
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "prepare": "npm run build",
+    "typecheck": "tsc -p .",
+    "test": "vitest run",
+    "check": "housekey-build check-modules src/index.ts",
+    "check:archive": "node scripts/check-archive.mjs",
+    "use-local-housekey": "node scripts/use-local-housekey.mjs"
+  },
+  "peerDependencies": {
+    "@housekey/core": "^0.1.0"
+  },
+  "devDependencies": {
+    "@housekey/build": "^0.1.0",
+    "@housekey/create": "^0.1.0",
+    "@housekey/testing": "^0.1.0",
+    "@types/node": "24.19.5",
+    "@types/ws": "8.18.2",
+    "typescript": "7.1.2",
+    "vitest": "5.1.2",
+    "ws": "8.23.4"
+  }
+}

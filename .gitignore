@@ -1,0 +1,10 @@
+node_modules/
+dist/
+coverage/
+*.tgz
+*.log
+.vs/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
