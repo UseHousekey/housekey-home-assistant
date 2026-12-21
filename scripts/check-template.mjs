@@ -20,6 +20,7 @@ const OWN = [
   'src/modules.ts', // homeAssistant() instead of the notes module
   'apps/home/', // the example app
   'test/instance.test.ts', // a test of src/modules.ts
+  'package-lock.json', // its own, because it also locks @housekey/home-assistant
   'seed.json', // example people with the module's permissions, for npm run seed:local
 ];
 
