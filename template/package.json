@@ -17,7 +17,7 @@
     "typecheck": "housekey-build apps && housekey-build --registry-only && tsc -p . && npm run typecheck --workspaces --if-present",
     "build:node": "housekey-build apps && housekey-build && housekey-build server",
     "start:node": "node --disable-warning=ExperimentalWarning dist/server/server.mjs",
-    "seed:local": "housekey-build seed",
+    "seed:local": "housekey-build seed seed.json",
     "update-housekey": "housekey-build update"
   },
   "dependencies": {

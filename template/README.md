@@ -6,7 +6,7 @@ This is your own [Housekey](https://github.com/UseHousekey/housekey) with the [H
 
 > **Status: pre-release.** This template installs Housekey and the module from npm, so it works once the `@housekey` packages are published.
 
-It is the [Housekey starter](https://github.com/UseHousekey/housekey-starter) with the Home Assistant module added and a home app instead of the notes example:
+It is the [Housekey starter](https://github.com/UseHousekey/housekey-starter) with the Home Assistant module added and a home app instead of its Full house app:
 
 - `src/modules.ts`: the modules to load, here `homeAssistant()` with one group of devices, `home`;
 - `apps/home`: the example home app, yours to change or replace (see [The home app](#the-home-app));
@@ -121,7 +121,7 @@ You need git and Node 22.19 or later. In a clone of your repository, or a folder
 ```sh
 npm install
 cp .dev.vars.example .dev.vars      # then fill in HOMEASSISTANT_URL and HOMEASSISTANT_TOKEN
-npm run seed:local -- seed.json     # Alice, Bob and Grandma with the module's permissions; prints invite links
+npm run seed:local                  # Alice, Bob and Grandma with the module's permissions; prints invite links
 npm run dev                         # builds and starts wrangler dev on http://localhost:8787
 ```
 

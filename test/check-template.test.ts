@@ -22,14 +22,16 @@ function write(file: string, content: unknown): void {
   writeFileSync(file, typeof content === 'string' ? content : `${JSON.stringify(content, null, 2)}\n`);
 }
 
-const app = (name: string, description: string, devDependencies: Record<string, string>) => ({
+const app = (name: string, description: string, devDependencies: Record<string, string>, dependencies: Record<string, string> = {}) => ({
   name,
   version: '0.0.0',
   private: true,
   description,
-  dependencies: { '@housekey/client': '*' },
+  dependencies: { '@housekey/client': '*', ...dependencies },
   devDependencies,
 });
+
+const starterApp = (vite: string) => app('full-house-app', 'Full house.', { '@types/three': '0.187.0', vite }, { three: '0.187.0' });
 
 function instance(core: string, extra: Record<string, string> = {}) {
   return { name: 'my-housekey', dependencies: { '@housekey/core': core, ...extra }, devDependencies: { '@housekey/build': core, vitest: '4.0.0' } };
@@ -39,14 +41,17 @@ beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), 'check-template-'));
   write(join(starter(), 'package.json'), instance('^0.1.0'));
   write(join(starter(), 'README.md'), 'starter');
-  write(join(starter(), 'apps/notes/package.json'), app('notes-app', 'The notes app.', { vite: '8.4.4' }));
-  write(join(starter(), 'apps/notes/vite.config.ts'), "export default { base: '/apps/notes/' };\n");
-  write(join(starter(), 'apps/notes/tsconfig.json'), '// TypeScript settings for the notes example.\n{ "include": ["src", "vite.config.ts"] }\n');
+  write(join(starter(), 'apps/full-house/package.json'), starterApp('8.4.4'));
+  write(
+    join(starter(), 'apps/full-house/vite.config.ts'),
+    "export default {\n  base: '/apps/full-house/',\n  // Three.js is a separate chunk of about 600 KB.\n  chunkSizeWarningLimit: 800,\n  // The licences of the bundled packages.\n  license: { fileName: 'licenses.md' },\n};\n",
+  );
+  write(join(starter(), 'apps/full-house/tsconfig.json'), '// TypeScript settings for the Full house app.\n{ "include": ["src", "vite.config.ts"] }\n');
   write(join(template(), 'package.json'), instance('^0.1.0', { '@housekey/home-assistant': '^0.1.0' }));
   write(join(template(), 'README.md'), 'template');
   write(join(template(), 'test/instance.test.ts'), 'test');
   write(join(template(), 'apps/home/package.json'), app('home-app', 'The home app.', { '@housekey/home-assistant': '*', vite: '8.4.4' }));
-  write(join(template(), 'apps/home/vite.config.ts'), "export default { base: '/apps/home/' };\n");
+  write(join(template(), 'apps/home/vite.config.ts'), "export default {\n  base: '/apps/home/',\n};\n");
   write(join(template(), 'apps/home/tsconfig.json'), '// TypeScript settings for the home example.\n{ "include": ["src", "test", "vite.config.ts"] }\n');
 });
 afterEach(() => rmSync(root, { recursive: true, force: true }));
@@ -56,15 +61,20 @@ describe('check-template', () => {
     expect(compareTemplate(template(), starter(), '^0.1.0')).toEqual({ problems: [], notes: [] });
   });
 
-  it("follows the notes app's package.json, so a new vite in the starter reaches the home app", () => {
-    write(join(starter(), 'apps/notes/package.json'), app('notes-app', 'The notes app.', { vite: '8.5.0' }));
-    expect(compareTemplate(template(), starter(), '^0.1.0').problems).toEqual(["apps/home/package.json: differs from the starter's apps/notes/package.json"]);
+  it("follows the starter app's package.json, so a new vite in the starter reaches the home app", () => {
+    write(join(starter(), 'apps/full-house/package.json'), starterApp('8.5.0'));
+    expect(compareTemplate(template(), starter(), '^0.1.0').problems).toEqual(["apps/home/package.json: differs from the starter's apps/full-house/package.json"]);
   });
 
-  it('fails when a file it compares with the notes app is missing', () => {
+  it("follows the starter app's Vite configuration, apart from its own build lines", () => {
+    write(join(starter(), 'apps/full-house/vite.config.ts'), "export default {\n  base: '/apps/full-house/',\n  server: { port: 5174 },\n  chunkSizeWarningLimit: 800,\n};\n");
+    expect(compareTemplate(template(), starter(), '^0.1.0').problems).toEqual(["apps/home/vite.config.ts: differs from the starter's apps/full-house/vite.config.ts"]);
+  });
+
+  it('fails when a file it compares with the starter app is missing', () => {
     rmSync(join(template(), 'apps/home/vite.config.ts'));
     expect(compareTemplate(template(), starter(), '^0.1.0').problems).toEqual([
-      "apps/home/vite.config.ts: compared with the starter's apps/notes/vite.config.ts, but template/ has no apps/home/vite.config.ts",
+      "apps/home/vite.config.ts: compared with the starter's apps/full-house/vite.config.ts, but template/ has no apps/home/vite.config.ts",
     ]);
   });
 

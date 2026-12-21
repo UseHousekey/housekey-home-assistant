@@ -10,35 +10,44 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-/** The starter's example notes app and module, which the home app replaces. */
-const LEFT_OUT = ['apps/notes/', 'modules/notes/'];
+/** The starter's example app and its module, which the home app replaces. */
+const LEFT_OUT = ['apps/full-house/', 'modules/house/'];
+
+/** The starter's app that the home app is compared with. */
+const STARTER_APP = 'apps/full-house';
 
 /** Files the template has instead of the starter's, or in addition to them. */
 const OWN = [
   'README.md', // written for this setup
-  'housekey.apps.json', // apps/home instead of apps/notes
-  'src/modules.ts', // homeAssistant() instead of the notes module
+  'housekey.apps.json', // apps/home instead of apps/full-house
+  'src/modules.ts', // homeAssistant() instead of the house module
   'apps/home/', // the example app
   'test/instance.test.ts', // a test of src/modules.ts
   'package-lock.json', // its own, because it also locks @housekey/home-assistant
   'seed.json', // example people with the module's permissions, for npm run seed:local
 ];
 
+/** Build lines only the starter's app needs: Three.js's chunk size and the licence file of its bundled packages. */
+const STARTER_APP_ONLY = /^\s*(?:\/\/ Three\.js is a separate chunk.*|chunkSizeWarningLimit: .*|\/\/ The licences of the bundled packages.*|license: .*)\n/gm;
+
 /**
- * Files of the home app that must stay like the notes app's; each function takes the home app's
- * content to what the notes app's must be.
+ * Files of the home app that must stay like the starter app's; each function takes the home app's
+ * and the starter app's content to two texts that must be equal.
  */
-const LIKE_NOTES = {
-  'vite.config.ts': (text) => text.replaceAll('/apps/home/', '/apps/notes/'),
-  'tsconfig.json': (text) => text.replace('the home example', 'the notes example').replace('"include": ["src", "test", "vite.config.ts"]', '"include": ["src", "vite.config.ts"]'),
-  // Its own name and description, and the module for the entity types; the rest, such as vite's version, follows the notes app.
-  'package.json': (text, notesText) => {
-    const manifest = JSON.parse(text);
-    const notes = JSON.parse(notesText);
-    manifest.name = notes.name;
-    manifest.description = notes.description;
-    delete manifest.devDependencies?.['@housekey/home-assistant'];
-    return `${JSON.stringify(manifest, null, 2)}\n`;
+const LIKE_STARTER_APP = {
+  'vite.config.ts': (text, starterText) => [text.replaceAll('/apps/home/', '/apps/full-house/'), starterText.replace(STARTER_APP_ONLY, '')],
+  'tsconfig.json': (text, starterText) => [
+    text.replace('the home example', 'the Full house app').replace('"include": ["src", "test", "vite.config.ts"]', '"include": ["src", "vite.config.ts"]'),
+    starterText,
+  ],
+  // The scripts, Vite's version and the client follow the starter's app; the name, description and the
+  // other dependencies (Three.js and a font there, the module for the entity types here) are each app's own.
+  'package.json': (text, starterText) => {
+    const shared = (manifestText) => {
+      const { name: _name, description: _description, dependencies = {}, devDependencies = {}, ...rest } = JSON.parse(manifestText);
+      return JSON.stringify({ ...rest, client: dependencies['@housekey/client'], vite: devDependencies.vite });
+    };
+    return [shared(text), shared(starterText)];
   },
 };
 
@@ -106,8 +115,6 @@ function listFiles(folder) {
 const read = (file) => readFileSync(file, 'latin1').replace(/\r\n/g, '\n');
 const under = (file, prefixes) => prefixes.some((prefix) => (prefix.endsWith('/') ? file.startsWith(prefix) : file === prefix));
 
-const normalJson = (file, text) => (file === 'package.json' ? JSON.stringify(JSON.parse(text)) : text);
-
 /** Whether a caret range such as `^0.2.0` lies within one of the alternatives of `range` (`^0.1.0 || ^0.2.0`). */
 export function caretCovers(range, wanted) {
   const parts = (r) => /^\^(\d+)\.(\d+)\.(\d+)$/.exec(r.trim())?.slice(1).map(Number);
@@ -161,15 +168,15 @@ export function compareTemplate(templateRoot, starterRoot, peer = modulePeer(tem
     if (waiting) notes.push(waiting);
     else problems.push(`${file}: differs from the starter${change ? ' beyond the intended change' : ''}`);
   }
-  for (const [file, change] of Object.entries(LIKE_NOTES)) {
-    const notes = join(starterRoot, 'apps/notes', file);
+  for (const [file, compare] of Object.entries(LIKE_STARTER_APP)) {
+    const app = join(starterRoot, STARTER_APP, file);
     const home = join(templateRoot, 'apps/home', file);
-    if (!existsSync(notes) || !existsSync(home)) {
-      problems.push(`apps/home/${file}: compared with the starter's apps/notes/${file}, but ${existsSync(notes) ? 'template/ has no apps/home/' + file : 'the starter has no apps/notes/' + file}`);
+    if (!existsSync(app) || !existsSync(home)) {
+      problems.push(`apps/home/${file}: compared with the starter's ${STARTER_APP}/${file}, but ${existsSync(app) ? 'template/ has no apps/home/' + file : `the starter has no ${STARTER_APP}/${file}`}`);
       continue;
     }
-    const notesText = read(notes);
-    if (normalJson(file, change(read(home), notesText)) !== normalJson(file, notesText)) problems.push(`apps/home/${file}: differs from the starter's apps/notes/${file}`);
+    const [left, right] = compare(read(home), read(app));
+    if (left !== right) problems.push(`apps/home/${file}: differs from the starter's ${STARTER_APP}/${file}`);
   }
   const starterFiles = new Set(theirs);
   for (const file of ours) {
