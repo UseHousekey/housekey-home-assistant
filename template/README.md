@@ -2,6 +2,8 @@
 
 This is your own [Housekey](https://github.com/UseHousekey/housekey) with the [Home Assistant module](https://github.com/UseHousekey/housekey-home-assistant): a web app for your household on your own address, where everyone joins with an invite link and sees the lights, doors, heating and music you chose in Home Assistant, live, without a Home Assistant account of their own. Put it on Cloudflare's free plan, or on a machine at home with Docker, next to Home Assistant.
 
+![The home app on a phone: Alice's home with the garage door, the hall and a locked front door in light mode, and the kitchen and living room lights in dark mode](https://github.com/UseHousekey/housekey-home-assistant/raw/main/docs/images/home-app.webp)
+
 > **Status: pre-release.** This template installs Housekey and the module from npm, so it works once the `@housekey` packages are published.
 
 It is the [Housekey starter](https://github.com/UseHousekey/housekey-starter) with the Home Assistant module added and a home app instead of the notes example:
@@ -99,6 +101,7 @@ With Docker, Home Assistant calls Housekey's public address from inside your hom
 ## The home app
 
 `apps/home` is an example app, built with Vite and TypeScript on top of `@housekey/client`, and yours to change:
+
 
 - tiles grouped by area, live: a switch for lights and switches, a brightness slider, up, stop and down for blinds, warmer and cooler for a thermostat, play, pause and volume for music, buttons for scenes and scripts, and values for sensors;
 - locks, garage doors and anything else that lets someone in **slide to open**, only for people with **Home: locks and doors**; a code field for locks and alarms that ask for one, emptied as soon as the code is sent;

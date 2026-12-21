@@ -7,6 +7,8 @@
 - **Secure actions** (unlocking, opening a garage door or gate, disarming the alarm, and any device you mark as secure) need a separate permission, are protected against accidental repeats and are logged.
 - **Notifications** from Home Assistant automations to the phones and computers of the right people.
 
+![The template's home app on a phone: Alice's home with the garage door, the hall and a locked front door in light mode, and the kitchen and living room lights in dark mode](docs/images/home-app.webp)
+
 The quickest start is the **template** in [`template/`](template/), a complete Housekey instance with this module and an example home app; its README walks through it. The home app ([`template/apps/home`](template/apps/home)) is the working reference for an app of your own; [Building your own app](docs/build-your-own-app.md) describes the API.
 
 ## Compared with the Home Assistant app
@@ -185,7 +187,7 @@ With `entity`, the notification goes to everyone in a group with that device, an
 
 | status | meaning |
 |---|---|
-| 400 | The body is wrong; Housekey's answer names why, such as `unknown_target` or `unknown_entity`. |
+| 400 | The body is wrong; Housekey's answer says why in its `reason`, such as `unknown_target` or `unknown_entity`. |
 | 401 | The `Authorization` header is missing, or its secret is not the one Housekey has. |
 | 415 | The request isn't JSON: use `method: POST_JSON`, or `content_type: application/json` in a `rest_command`. |
 | 429 | Home Assistant's address sent 10 wrong secrets within 10 minutes. Housekey then refuses every notification from that address, even with the right secret, until the 10 minutes are over. A single automation with an old secret is enough to cause this, so after changing the secret, change it everywhere at once. |
@@ -244,7 +246,7 @@ Apps get each labelled entity on the group's live topic and call actions with `P
 
 On Cloudflare's free plan, the connection to Home Assistant lives in Housekey's Durable Object, which is billed for the time it is awake: while someone has the app open, plus a minute. Phones close the connection when the app goes to the background, so a household uses a small part of the daily allowance. **A wall tablet that never closes the app** keeps it awake all day: about 11,000 of the 13,000 GB-s a day the free plan includes. That fits, only just; with two such tablets, or other Workers on the same account using Durable Objects, consider the paid plan, or let the tablet's screen saver close the app.
 
-A job also refreshes the list of labelled devices every 10 minutes, as one of the 100,000 requests a day.
+A job also refreshes the list of labelled devices every 10 minutes. It runs in Housekey's existing once-a-minute tick, so it adds no requests.
 
 ## Revoking access
 
