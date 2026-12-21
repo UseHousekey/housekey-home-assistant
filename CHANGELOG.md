@@ -14,6 +14,6 @@ The first release, for Housekey 0.1.
 - **Actions** through `POST /api/homeassistant/call`, limited to a list of actions and data per kind of device. Unlocking, opening garage doors and gates, disarming the alarm and every action of an entity a group marks as `secure` need a separate permission per group and a `requestId` for each action, and are logged (`GET /api/homeassistant/log`), as are actions that carry a code. Each person may do 60 actions a minute, of which 10 secure ones or ones with a code.
 - **Notifications** from Home Assistant automations through `POST /api/homeassistant/notify`, protected by the optional secret `HOMEASSISTANT_NOTIFY_SECRET`, to a group, the people who may unlock, or everyone with a device the notification is about.
 - **One connection to Home Assistant** while someone has the app open, with the token kept on the server, and a job that refreshes the list of labelled devices every 10 minutes.
-- **The template** for `npm create @housekey@latest my-home -- --template home-assistant`, and a guide for building your own app.
+- **The template** in `template/`: a complete Housekey instance with this module and an example home app (devices by area, live, with controls per kind of device, slide to unlock, notifications), for `npm create @housekey@latest my-home -- --template home-assistant` and its own Deploy to Cloudflare button. A guide for building your own app.
 
 [unreleased]: https://github.com/UseHousekey/housekey-home-assistant/commits/main

@@ -1,0 +1,21 @@
+{
+  "name": "Home",
+  "short_name": "Home",
+  "description": "Example app: the household's Home Assistant devices by area, live, with their controls.",
+  "icons": [
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "theme_color": "#f3f1ec",
+  "background_color": "#f3f1ec",
+  "housekey": {
+    "id": "home",
+    "permissions": ["homeassistant.home"],
+    "welcome": {
+      "text": {
+        "en": "The lights, doors and everything else at home, for the whole household. To get access, open the invite link you received.",
+        "nl": "De lampen, deuren en de rest van het huis, voor het hele huishouden. Open de uitnodigingslink die je hebt gekregen om toegang te krijgen."
+      }
+    }
+  }
+}

@@ -1,6 +1,6 @@
 # Building your own app
 
-With the Home Assistant module, a Housekey app shows your devices and switches them with a few lines of code. Every device looks the same to an app, so any layout works: a wall panel grouped by room, a remote for the living room, a page for Grandma with three big buttons. The example app in the template ([`template/apps/home`](https://github.com/UseHousekey/housekey-home-assistant/tree/main/template/apps/home)) is a complete one to copy from.
+With the Home Assistant module, a Housekey app shows your devices and switches them with a few lines of code. Every device looks the same to an app, so any layout works: a wall panel grouped by room, a remote for the living room, a page for Grandma with three big buttons. The example app in the template ([`template/apps/home`](https://github.com/UseHousekey/housekey-home-assistant/tree/main/template/apps/home)) is the working reference: a complete app that does everything this guide describes, to copy from or change.
 
 This guide covers what an app receives, how it calls actions, the secure actions, notifications, and what may be called. At the end is a prompt to give an AI tool that builds the app for you.
 

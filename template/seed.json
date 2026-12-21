@@ -1,0 +1,11 @@
+{
+  "roles": [
+    { "name": "family", "permissions": ["homeassistant.home"] },
+    { "name": "locks", "permissions": ["homeassistant.home", "homeassistant.home.secure"] }
+  ],
+  "people": [
+    { "name": "Alice", "roles": ["family", "locks"] },
+    { "name": "Bob", "roles": ["family"] },
+    { "name": "Grandma", "roles": ["family"], "settings": { "simpleMode": true } }
+  ]
+}

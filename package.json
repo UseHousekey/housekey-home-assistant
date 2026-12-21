@@ -41,7 +41,9 @@
     "test": "vitest run",
     "check": "housekey-build check-modules src/index.ts",
     "check:archive": "node scripts/check-archive.mjs",
-    "use-local-housekey": "node scripts/use-local-housekey.mjs"
+    "use-local-housekey": "node scripts/use-local-housekey.mjs",
+    "check:template": "node scripts/check-template.mjs",
+    "test:template": "node scripts/test-template.mjs"
   },
   "peerDependencies": {
     "@housekey/core": "^0.1.0"
@@ -50,6 +52,7 @@
     "@housekey/build": "^0.1.0",
     "@housekey/create": "^0.1.0",
     "@housekey/testing": "^0.1.0",
+    "@playwright/test": "1.66.1",
     "@types/node": "24.19.5",
     "@types/ws": "8.18.2",
     "typescript": "7.1.2",

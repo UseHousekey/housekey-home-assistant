@@ -1,0 +1,22 @@
+<!doctype html>
+<!-- EXAMPLE app: the household's Home Assistant devices, built with Vite and plain DOM code on top of @housekey/client. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Home</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<script type="module" src="./src/main.ts"></script>
+</head>
+<body>
+<header class="top">
+  <p class="title-row"><span id="dot" class="dot" data-status="connecting" role="img" aria-label="Connecting"></span><span id="title" class="eyebrow">Home</span></p>
+  <h1 id="greeting"></h1>
+  <p id="summary" class="summary" aria-live="polite"></p>
+</header>
+<main id="main"></main>
+<footer id="footer"></footer>
+<p id="toast" class="toast" role="alert" hidden></p>
+</body>
+</html>

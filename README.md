@@ -7,7 +7,7 @@
 - **Secure actions** (unlocking, opening a garage door or gate, disarming the alarm, and any device you mark as secure) need a separate permission, are protected against accidental repeats and are logged.
 - **Notifications** from Home Assistant automations to the phones and computers of the right people.
 
-The quickest start is the **template** in [`template/`](template/), a complete Housekey instance with this module and an example app; its README walks through it. To build an app of your own, see [Building your own app](docs/build-your-own-app.md).
+The quickest start is the **template** in [`template/`](template/), a complete Housekey instance with this module and an example home app; its README walks through it. The home app ([`template/apps/home`](template/apps/home)) is the working reference for an app of your own; [Building your own app](docs/build-your-own-app.md) describes the API.
 
 ## Compared with the Home Assistant app
 
@@ -73,7 +73,11 @@ Changes to labels reach open apps within a few seconds, and everything else with
 
 ### 3. Housekey
 
-Start from the template: `npm create @housekey@latest my-home -- --template home-assistant` (or its Deploy to Cloudflare button, described in its README). It lists three secrets to set:
+Start from the template, on Cloudflare with its button:
+
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/UseHousekey/housekey-home-assistant/tree/main/template)
+
+or on your computer with `npm create @housekey@latest my-home -- --template home-assistant`; the [template's README](template/README.md) covers both, and Docker. It asks for three secrets:
 
 | secret | what to set |
 |---|---|

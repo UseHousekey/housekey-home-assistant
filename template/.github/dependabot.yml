@@ -1,0 +1,33 @@
+# Dependabot opens pull requests that update your dependencies; the CI workflow then shows whether
+# the instance still type-checks, passes its tests and builds. Housekey's own packages come in one
+# pull request, so they always move together. Updates are offered a week after their release, so a
+# broken or hijacked release is usually withdrawn before it reaches you; `npm run update-housekey`
+# has no such wait.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    cooldown:
+      default-days: 7
+    ignore:
+      # The types are those of Node 24. A new major describes a newer Node line, so it is taken by
+      # hand once Housekey supports that line.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+    groups:
+      housekey:
+        patterns: ["@housekey/*"]
+      other:
+        patterns: ["*"]
+        exclude-patterns: ["@housekey/*"]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]

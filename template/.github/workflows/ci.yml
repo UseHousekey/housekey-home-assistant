@@ -1,0 +1,59 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - run: npm run build:node
+
+  # The image compose.example.yaml builds: it must become healthy, run as a normal user and stop cleanly.
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: docker build --pull -t housekey:ci .
+      - name: Start the image, wait for its health check, check its user and a clean stop
+        run: |
+          docker run -d --name housekey-ci -e PUBLIC_ORIGIN=https://housekey.example housekey:ci
+          status=starting
+          for _ in $(seq 1 45); do
+            status=$(docker inspect -f '{{.State.Health.Status}}' housekey-ci)
+            [ "$status" = healthy ] && break
+            sleep 2
+          done
+          docker logs housekey-ci
+          [ "$status" = healthy ]
+          docker exec housekey-ci node -e "process.exit(process.getuid() === 0 ? 1 : 0)"
+          docker stop housekey-ci
+          [ "$(docker inspect -f '{{.State.ExitCode}}' housekey-ci)" = 0 ]
+      - name: Check the compose example
+        env:
+          HOUSEKEY_DOMAIN: housekey.example
+        run: docker compose -f compose.example.yaml config -q

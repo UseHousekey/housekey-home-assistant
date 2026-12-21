@@ -1,0 +1,28 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "housekey",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "dist/assets",
+    "binding": "ASSETS",
+    // Must contain every entry of WORKER_FIRST_PATHS in @housekey/core (checked by the build).
+    "run_worker_first": ["/", "/join/*", "/pair", "/setup", "/api/*", "/admin", "/admin/*", "/manifest/*"],
+    "html_handling": "none",
+    "not_found_handling": "none"
+  },
+  // No database_id: Wrangler and the Deploy button provision the database automatically.
+  "d1_databases": [{ "binding": "DB", "database_name": "housekey" }],
+  // Live updates: one object per instance that stores nothing; an unused object costs nothing.
+  "durable_objects": { "bindings": [{ "name": "HK_LIVE", "class_name": "HousekeyLive" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["HousekeyLive"] }],
+  // The tick of module jobs, once a minute: one of the five cron triggers an account has. Without
+  // module jobs each tick returns at once.
+  "triggers": { "crons": ["* * * * *"] },
+  "vars": { "LOCALE": "en" },
+  "preview_urls": false,
+  // Stored request logs are off because they would record invite links (/join/<token>); the Worker's
+  // own console output, such as the generated setup code, is kept. Live logs (wrangler tail), tracing
+  // and zone analytics still show request paths to the Cloudflare account.
+  "observability": { "enabled": true, "logs": { "enabled": true, "invocation_logs": false } }
+}

@@ -36,9 +36,11 @@ npm test               # Vitest, against a fake Home Assistant
 npm run check          # Housekey's portability check: no Cloudflare or Node imports in the module
 npm run build          # dist/: JavaScript and type declarations, what npm publishes
 npm run check:archive  # the release archive as `npm create … --template home-assistant` reads it
+npm run check:template -- ../housekey-starter   # template/ against a checkout of the starter
+npm run test:template -- --housekey ../housekey  # a copy of template/, built, tested and run
 ```
 
-CI (`.github/workflows/ci.yml`) runs all of them on every push and pull request.
+CI (`.github/workflows/ci.yml`) runs all of them on every push and pull request, `check:template` against the starter's `main` branch.
 
 ## Tests
 
@@ -46,7 +48,16 @@ The tests run the module in a complete Housekey instance from `@housekey/testing
 
 When Home Assistant changes its API, change the fake with it, in the same pull request as the module.
 
-## The template and the archive
+## The template
+
+`template/` is a complete Housekey instance: a copy of the [starter](https://github.com/UseHousekey/housekey-starter) with this module in `src/modules.ts`, its secrets in `.dev.vars.example`, `package.json` and `compose.example.yaml`, and the home app in `apps/home` instead of the notes example. It installs this module and Housekey from npm with the same ranges as the starter, so it always builds against released packages.
+
+- **Keep it in step with the starter.** `npm run check:template -- <starter checkout>` compares every file; the differences that are there on purpose are listed, with the reason, at the top of `scripts/check-template.mjs`. When the starter changes, make the same change here.
+- **A new Housekey minor waits for the module release.** When the starter moves to a new Housekey minor (`^0.2.0` after `^0.1.0`), bring that change over only in the module release that widens the core peer range; before that, npm would refuse to install the template next to the released module. `check:template` says so instead of failing while it waits. The same goes for any change to `template/` that needs a module feature that isn't released yet: it lands in the release pull request, because the Deploy button builds `main` against the module from npm. CI also runs every Monday, so a starter change shows up without waiting for the next pull request.
+- **`npm run test:template`** makes a copy of `template/` with `npm create --template` and this module from `npm pack`, installs it, runs its type check, tests and both builds, a dry-run deploy, the home app's end-to-end tests (`e2e/`, Playwright with Chromium, against the fake Home Assistant on `wrangler dev` and on the Node server) and builds and starts the Docker image. Until Housekey is on npm, add `--housekey <framework clone>` to pack the framework from that clone; `--skip-e2e`, `--skip-docker` and `--keep` (keep the copy) help while working on it, and `--screenshots <folder>` saves pictures of the app. It needs the network for the other dependencies, Docker, and Chromium for Playwright (`npx playwright install chromium`).
+- **Change the home app** in `template/apps/home`; it is an example the owner copies, so keep it plain (Vite, TypeScript and DOM code, `textContent` for every value from Home Assistant) and readable.
+
+## The archive
 
 `npm create @housekey@latest my-home -- --template home-assistant` (in `@housekey/create`) reads the latest version of `@housekey/home-assistant` from npm, downloads this repository's archive at the tag `v<version>` from GitHub, checks **every entry of the whole archive**, and copies the `template/` folder out of it. Every published version of `@housekey/create` depends on this, for as long as people use it:
 
@@ -67,7 +78,7 @@ The module has its own version, independent of Housekey's. Before 1.0, a breakin
 
 ### Each release
 
-1. On an up-to-date `main`, set the version in `package.json` (`npm version 0.2.0 --no-git-tag-version`), turn `## [Unreleased]` in `CHANGELOG.md` into `## [0.2.0] - <date>` with its link, and commit both through a pull request. Widen the `@housekey/core` peer range when the release supports a new Housekey minor (`"^0.1.0 || ^0.2.0"`), and keep the template's Housekey ranges the same as the starter's.
+1. On an up-to-date `main`, set the version in `package.json` (`npm version 0.2.0 --no-git-tag-version`), turn `## [Unreleased]` in `CHANGELOG.md` into `## [0.2.0] - <date>` with its link, and commit both through a pull request. Widen the `@housekey/core` peer range when the release supports a new Housekey minor (`"^0.1.0 || ^0.2.0"`), and keep the template's Housekey ranges the same as the starter's. For a new minor (0.2.0), also set the template's range of this module to it (`"@housekey/home-assistant": "^0.2.0"`), so `npm create` installs the version whose template it copied.
 2. CI must pass on that commit: typecheck, tests, the portability check, the build and the archive check.
 3. Tag that commit on `main` and publish it **in the same sitting, tag first**: `git tag -a v0.2.0 -m "Release 0.2.0"`, `git push origin v0.2.0`, then from a clean clone at the tag `npm ci` and `npm publish` (it builds `dist` through `prepare`). `npm create` looks for the tag of the version it finds on npm, so a version on npm without its tag makes `--template home-assistant` stop for everyone; a tag without a published version does no harm.
 4. Create the GitHub release for the tag, with the changelog entry.

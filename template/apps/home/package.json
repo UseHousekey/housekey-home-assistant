@@ -1,0 +1,20 @@
+{
+  "name": "home-app",
+  "version": "0.0.0",
+  "private": true,
+  "license": "MIT",
+  "description": "The home app: the household's Home Assistant devices by area, live, with their controls.",
+  "type": "module",
+  "scripts": {
+    "build": "vite build",
+    "dev": "vite",
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "@housekey/client": "*"
+  },
+  "devDependencies": {
+    "@housekey/home-assistant": "*",
+    "vite": "8.4.4"
+  }
+}

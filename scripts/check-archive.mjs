@@ -35,15 +35,12 @@ try {
     `The archive of ${ref} passes the reader of @housekey/create ${version}: ${entries.length} of ${LIMITS.maxEntries} entries, ` +
       `${(archive.length / 1024 / 1024).toFixed(2)} of ${LIMITS.maxArchiveBytes / 1024 / 1024} MiB packed, ${(size / 1024 / 1024).toFixed(2)} of ${LIMITS.maxTotalBytes / 1024 / 1024} MiB unpacked.`,
   );
-  if (!entries.some((entry) => entry.path.startsWith('template/'))) {
-    console.warn('There is no template/ folder yet, so `--template home-assistant` would find nothing to copy.');
-  } else {
-    const template = subfolder(entries, 'template', 'the Home Assistant template');
-    for (const file of ['package.json', 'wrangler.jsonc']) {
-      if (!template.some((entry) => entry.path === file && entry.type === 'file')) throw new Error(`template/${file} is missing; @housekey/create refuses a template without it.`);
-    }
-    console.log(`template/ has ${template.length} entries.`);
+  // subfolder() refuses an archive without files in template/, as `npm create` would.
+  const template = subfolder(entries, 'template', 'the Home Assistant template');
+  for (const file of ['package.json', 'wrangler.jsonc']) {
+    if (!template.some((entry) => entry.path === file && entry.type === 'file')) throw new Error(`template/${file} is missing; @housekey/create refuses a template without it.`);
   }
+  console.log(`template/ has ${template.length} entries.`);
 } catch (error) {
   console.error(error.message);
   process.exit(1);
