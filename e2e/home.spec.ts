@@ -110,7 +110,8 @@ test('setup, then roles and invites in the admin section', async ({ browser }) =
 
   // The admin section offers the module's permissions under its own name.
   await admin.getByRole('link', { name: 'Roles' }).click();
-  const create = admin.locator('section.panel').filter({ has: admin.getByRole('heading', { name: 'Create role', exact: true }) });
+  await admin.getByRole('link', { name: 'New role' }).click();
+  const create = admin.locator('main form');
   await expect(create.locator('[data-group="homeassistant"]').getByRole('checkbox')).toHaveCount(4);
   await expect(create.getByRole('checkbox', { name: /Home: locks and doors/ })).toBeVisible();
 
