@@ -3,7 +3,7 @@
 // https://github.com/UseHousekey/housekey/blob/main/docs/app-contract.md#one-app-for-everyone
 // and the module's guide: node_modules/@housekey/home-assistant/docs/build-your-own-app.md.
 // All person and device data is rendered with textContent, never as HTML.
-import { api, can, HousekeyError, install, live, me, onAppChange, pairing, push, signOut, type LiveStatus, type Me, type PushState } from '@housekey/client';
+import { api, can, HousekeyError, install, live, me, onAppChange, onMeChange, pairing, push, signOut, type LiveStatus, type Me, type PushState } from '@housekey/client';
 import { byArea, groupsOf, humanise, newRequestId, summarise, type Entity } from './devices';
 import { setLocale, t, tOr, type Key } from './i18n';
 import { addToHomeScreen, installable, offerNow, onDesktop, whileInstallable } from './install';
@@ -106,8 +106,8 @@ interface GroupState {
   timer?: ReturnType<typeof setTimeout>;
 }
 
-/** The devices of every group, merged by entity id, laid out by area. */
-function deviceBoard(who: Me, groups: string[], readOnly: boolean) {
+/** The devices of every group, merged by entity id, laid out by area; `stop()` ends its live subscriptions. */
+function deviceBoard(who: Me, groups: string[], readOnly: boolean): { box: HTMLElement; stop: () => void } {
   const board = el('div', 'board');
   const banner = el('p', 'banner');
   banner.hidden = true;
@@ -140,8 +140,10 @@ function deviceBoard(who: Me, groups: string[], readOnly: boolean) {
   };
 
   let scheduled = false;
+  let stopped = false;
   const render = () => {
     scheduled = false;
+    if (stopped) return;
     const entities = merged();
     for (const [id, tile] of tiles) {
       if (!entities.has(id)) {
@@ -214,6 +216,7 @@ function deviceBoard(who: Me, groups: string[], readOnly: boolean) {
 
   board.append(loading);
   const setStatus = connectionDot(groups, notice);
+  const stops: (() => void)[] = [];
   for (const group of groups) {
     const state = perGroup.get(group)!;
     const settle = () => {
@@ -222,7 +225,7 @@ function deviceBoard(who: Me, groups: string[], readOnly: boolean) {
       state.settled = true;
       schedule();
     };
-    live.subscribe(`homeassistant.${group}`, {
+    const stop = live.subscribe(`homeassistant.${group}`, {
       reset: () => {
         state.stale = new Set(state.entities.keys());
         state.settled = false;
@@ -249,10 +252,21 @@ function deviceBoard(who: Me, groups: string[], readOnly: boolean) {
         }
       },
     });
+    stops.push(() => {
+      clearTimeout(state.timer);
+      stop();
+    });
   }
   const box = el('div', 'devices');
   box.append(banner, board);
-  return box;
+  return {
+    box,
+    stop: () => {
+      stopped = true;
+      clearTimeout(noticeTimer);
+      for (const stop of stops) stop();
+    },
+  };
 }
 
 function notificationsSwitch(readOnly: boolean): HTMLElement {
@@ -356,8 +370,8 @@ function offerInstall(): void {
   offer.showModal();
 }
 
-/** A quiet line above the notifications switch while this browser can add the app. */
-function installLine(): HTMLElement {
+/** A quiet line above the notifications switch while this browser can add the app; `stops` gets what ends its watching. */
+function installLine(stops: (() => void)[]): HTMLElement {
   const text = el('p', 'setting-label', t(onDesktop() ? 'install.desktopHint' : 'install.hint'));
   text.id = 'install-hint';
   const button = el('button', 'chip', t('install.button'));
@@ -368,7 +382,7 @@ function installLine(): HTMLElement {
   row.append(text, button);
   const box = el('div', 'settings install');
   box.append(row);
-  whileInstallable((yes) => (box.hidden = !yes));
+  stops.push(whileInstallable((yes) => (box.hidden = !yes)));
   return box;
 }
 
@@ -381,15 +395,11 @@ function pairingSection(): HTMLElement {
   return section;
 }
 
-async function start() {
-  onAppChange();
-  let who: Me;
-  try {
-    who = await me();
-  } catch (err) {
-    main.replaceChildren(el('p', 'notice', errorText(err)));
-    return;
-  }
+/** Ends the live subscriptions and listeners of what is shown now. */
+let stopShown: (() => void) | null = null;
+
+/** Lays out the page for `who`; again, in place, whenever the admin changes the person's roles or settings. */
+function show(who: Me): void {
   setLocale(who.locale);
   document.title = t('title');
   document.getElementById('title')!.textContent = t('title');
@@ -399,22 +409,27 @@ async function start() {
   // Settings are free-form JSON the admin edits per person; read them defensively.
   const simple = who.settings.simpleMode === true;
   document.body.classList.toggle('simple', simple);
+  const stops: (() => void)[] = [];
   const sections: Node[] = [];
   if (readOnly) sections.push(el('p', 'notice', t('viewAs', { admin: who.viewAs!.adminName, name: who.person.name })));
   if (can('admin') && !readOnly) sections.push(householdTile());
   const groups = groupsOf(who.permissions);
-  if (groups.length === 0) {
-    document.getElementById('dot')!.hidden = true;
-    sections.push(el('p', 'notice', t('noAccess')));
-  } else sections.push(deviceBoard(who, groups, readOnly));
+  document.getElementById('dot')!.hidden = groups.length === 0;
+  document.getElementById('summary')!.textContent = '';
+  if (groups.length === 0) sections.push(el('p', 'notice', t('noAccess')));
+  else {
+    const board = deviceBoard(who, groups, readOnly);
+    stops.push(board.stop);
+    sections.push(board.box);
+  }
   main.replaceChildren(...sections);
 
-  // Pairing codes sign in the installed app on iPhone, which doesn't share Safari's cookies. The
-  // admin pairs from the admin section, and nobody can create one while the admin views as them.
+  // Pairing codes sign in an installed app on iPhone that starts signed out. The admin pairs from
+  // the admin section, and nobody can create one while the admin views as them.
   if (!readOnly && !can('admin') && install.platform() === 'ios-safari') main.append(pairingSection());
   const end: Node[] = [];
   // Not while the admin views the app as someone: installing is that person's own choice.
-  if (!readOnly) end.push(installLine());
+  if (!readOnly) end.push(installLine(stops));
   if (groups.length) end.push(notificationsSwitch(readOnly));
   // Simple mode leaves out sign-out, so a shared tablet or a less confident person can't lose the session by accident.
   if (!readOnly && !simple) {
@@ -424,8 +439,29 @@ async function start() {
     end.push(out);
   }
   footer.replaceChildren(...end);
+  // Stopped after the new board subscribed, so a group both boards show is replayed from what the
+  // page already holds instead of waiting for the server.
+  stopShown?.();
+  stopShown = () => {
+    for (const stop of stops) stop();
+  };
+}
+
+async function start() {
+  onAppChange();
+  let who: Me;
+  try {
+    who = await me();
+  } catch (err) {
+    main.replaceChildren(el('p', 'notice', errorText(err)));
+    return;
+  }
+  show(who);
+  // A role given while the app is open (also to someone who had none, with nothing to subscribe to
+  // yet) shows its devices without a reload.
+  onMeChange(show);
   document.body.dataset.ready = 'true';
-  if (!readOnly) {
+  if (who.viewAs === null) {
     offerInstall();
     setTimeout(install.onChange(offerInstall), OFFER_WINDOW_MS);
   }

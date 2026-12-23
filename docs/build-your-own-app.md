@@ -33,7 +33,7 @@ if (can('homeassistant.home')) {
 }
 ```
 
-The connection is shared by every topic of the page and reconnects by itself. An app with several groups subscribes to each topic the person has the permission for: the groups are the permissions in `(await me()).permissions` that match `^homeassistant\.[a-z][a-z0-9]*$`. An entity in two groups arrives on both.
+The connection is shared by every topic of the page and reconnects by itself. An app with several groups subscribes to each topic the person has the permission for: the groups are the permissions in `(await me()).permissions` that match `^homeassistant\.[a-z][a-z0-9]*$`. An entity in two groups arrives on both. When the admin gives or takes a role while the app is open, `onMeChange(fn)` from `@housekey/client` calls `fn` with the new `me()` within about a second: subscribe to the groups the person gained and stop the ones they lost (the template's home app lays itself out again). Without it, someone who joined before they had a role sees no devices until they open the app again.
 
 **An empty list, or values that don't change** while the status is `live`, usually mean Housekey can't reach Home Assistant (the server log says why); a tap on a control then answers 502 `homeassistant_unavailable`. Show a hint such as "No devices yet" rather than an empty page.
 
@@ -230,7 +230,8 @@ app contract (github.com/UseHousekey/housekey/blob/main/docs/app-contract.md) fi
 - Call me() first. The groups are the person's permissions (from (await me()).permissions) that
   match ^homeassistant\.[a-z][a-z0-9]*$; for each, subscribe to the live topic with that name with
   live.subscribe: clear the list on reset, store each entity by its key on message, remove it on
-  forget. Show a small dot for the status, and a hint when the list stays empty.
+  forget. Show a small dot for the status, and a hint when the list stays empty. With
+  onMeChange(fn), lay the page out again for the new me() when the admin changes the person's roles.
 - Group the tiles by entity.area ("Other" when null), sorted by name. Show the state with units
   (attributes.unit_of_measurement) and draw controls only for the actions in entity.actions:
   a toggle for on/off devices, a brightness slider for lights (attributes.brightness, 0-255),

@@ -288,6 +288,28 @@ test('Alice slides to unlock the front door', async ({ browser }) => {
   await context.close();
 });
 
+test('someone without a role sees the devices once the admin gives them one, without a reload', async ({ browser }) => {
+  const context = await phone(browser);
+  const page = await context.newPage();
+  const person = (await adminSend('POST', '/people', { name: 'Dora' })).person.id;
+  await joinWith(page, (await adminSend('POST', `/people/${person}/invites`, {})).url);
+  await expect(page.getByText('You have no access to the devices yet.', { exact: false })).toBeVisible();
+  await page.evaluate(() => ((window as { notReloaded?: boolean }).notReloaded = true));
+
+  await adminSend('PUT', `/people/${person}/roles`, { roleIds: [familyRole] });
+  // The module's connection to Home Assistant starts with the first subscriber, which takes a moment on wrangler dev.
+  await expect(tile(page, 'light.kitchen')).toHaveCount(1, { timeout: 10_000 });
+  await expect(page.locator('#dot')).toHaveAttribute('data-status', 'live');
+  await expect(page.getByText('You have no access to the devices yet.', { exact: false })).toHaveCount(0);
+  expect(await page.evaluate(() => (window as { notReloaded?: boolean }).notReloaded)).toBe(true);
+
+  // And taking the role away again empties the board the same way.
+  await adminSend('PUT', `/people/${person}/roles`, { roleIds: [] });
+  await expect(page.getByText('You have no access to the devices yet.', { exact: false })).toBeVisible({ timeout: 5_000 });
+  await expect(tile(page, 'light.kitchen')).toHaveCount(0);
+  await context.close();
+});
+
 /** Someone new with the home group, joined in a fresh context: their first start of the app in this browser. */
 async function newcomer(context: BrowserContext, name: string): Promise<Page> {
   const person = (await adminSend('POST', '/people', { name })).person.id;
