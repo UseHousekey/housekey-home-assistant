@@ -3,6 +3,10 @@
 import {
   binaryMeaning,
   brightnessPercent,
+  capitalise,
+  climateModes,
+  climatePower,
+  climateSettings,
   formatMeasurement,
   formatNumber,
   humanise,
@@ -11,11 +15,14 @@ import {
   isUnavailable,
   isWide,
   kindOf,
+  listOf,
   offers,
   runAction,
   stepTemperature,
   targetTemperature,
   volumePercent,
+  type Call,
+  type ClimateSetting,
   type Entity,
 } from './devices';
 import { icon, iconOf } from './icons';
@@ -81,6 +88,55 @@ function range(label: string, min: number, max: number, onChange: (value: number
   };
 }
 
+/**
+ * A select that shows the device's value, except while someone has it open or a choice is about to be
+ * sent: a live update then waits, so the choice isn't changed under them.
+ */
+function picker(label: string, options: readonly (readonly [string, string])[], onChange: (value: string) => void) {
+  const select = el('select', 'pick-select');
+  select.setAttribute('aria-label', label);
+  for (const [value, text] of options) {
+    const option = el('option', undefined, text);
+    option.value = value;
+    select.append(option);
+  }
+  let shown = '';
+  const show = () => {
+    select.value = shown;
+    // A value the device doesn't list shows as an empty choice rather than the first one.
+    if (select.value !== shown) select.selectedIndex = -1;
+  };
+  // Arrow keys on a closed select fire change at every step; send the value it rests on, not each one.
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const send = () => {
+    if (timer === undefined) return;
+    clearTimeout(timer);
+    timer = undefined;
+    if (select.value !== shown) onChange(select.value);
+  };
+  select.addEventListener('change', () => {
+    clearTimeout(timer);
+    timer = setTimeout(send, 600);
+  });
+  select.addEventListener('blur', () => {
+    // A value sent just now stays shown until the device's new state arrives.
+    if (timer !== undefined) send();
+    else show();
+  });
+  return {
+    select,
+    set(value: string) {
+      shown = value;
+      if (document.activeElement !== select && timer === undefined) show();
+    },
+  };
+}
+
+/** A fan or swing value as words: the common ones Home Assistant defines translated, others as the device names them. */
+export function settingText(setting: ClimateSetting, value: string): string {
+  return tOr(`${setting === 'fan' ? 'fan' : 'swing'}.${value}`, capitalise(value));
+}
+
 /** The state as a person reads it: translated words, numbers with units. */
 export function stateText(entity: Entity): string {
   const { state, domain, attributes } = entity;
@@ -105,7 +161,7 @@ export function stateText(entity: Entity): string {
   }
   if (domain === 'climate' || domain === 'water_heater') {
     const current = typeof attributes.current_temperature === 'number' ? attributes.current_temperature : null;
-    const action = typeof attributes.hvac_action === 'string' && attributes.hvac_action !== 'idle' ? attributes.hvac_action : state;
+    const action = state !== 'off' && typeof attributes.hvac_action === 'string' && attributes.hvac_action !== 'idle' ? attributes.hvac_action : state;
     const words = tOr(`state.${action}`, humanise(action));
     return current === null ? words : `${words} · ${t('current', { value: `${formatNumber(current, locale())}°` })}`;
   }
@@ -125,6 +181,7 @@ export function signatureOf(entity: Entity, ctx: TileContext): string {
     targetTemperature(entity) !== null,
     typeof a.code_format === 'string',
     a.supported_features ?? '',
+    JSON.stringify(['hvac_modes', 'fan_modes', 'swing_modes', 'swing_horizontal_modes', 'options'].map((list) => listOf(entity, list))),
   ].join('|');
 }
 
@@ -145,7 +202,7 @@ export function createTile(first: Entity, ctx: TileContext): Tile {
   tile.append(head, body);
 
   const updates: ((e: Entity) => void)[] = [];
-  const controls: (HTMLButtonElement | HTMLInputElement)[] = [];
+  const controls: (HTMLButtonElement | HTMLInputElement | HTMLSelectElement)[] = [];
   let shownIcon = '';
 
   /** Runs an action with the tile marked busy until the call ends. */
@@ -159,7 +216,7 @@ export function createTile(first: Entity, ctx: TileContext): Tile {
   };
   const secure = (action: string) => entity.secureActions.includes(action);
   const allowed = (action: string) => offers(entity, action) && (!secure(action) || ctx.canSecure(entity));
-  const track = <T extends HTMLButtonElement | HTMLInputElement>(control: T): T => {
+  const track = <T extends HTMLButtonElement | HTMLInputElement | HTMLSelectElement>(control: T): T => {
     controls.push(control);
     return control;
   };
@@ -259,6 +316,25 @@ export function createTile(first: Entity, ctx: TileContext): Tile {
       break;
     }
     case 'climate': {
+      const usable = (call: Call) => allowed(call.action) && !secure(call.action);
+      const isOff = (e: Entity) => e.domain === 'climate' && e.state === 'off';
+      let lastMode: string | null = null;
+      updates.push((e) => {
+        if (climateModes(e).includes(e.state)) lastMode = e.state;
+      });
+      const power = climatePower(entity, lastMode);
+      if (power && usable(power.on) && usable(power.off)) {
+        const toggle = track(
+          button('switch', entity.name, el('span', 'switch-thumb'), () => {
+            const now = climatePower(entity, lastMode);
+            const call = now && (isOff(entity) ? now.on : now.off);
+            if (call) void act(call.action, call.data);
+          }),
+        );
+        toggle.setAttribute('role', 'switch');
+        head.append(toggle);
+        updates.push((e) => toggle.setAttribute('aria-checked', String(!isOff(e) && !isUnavailable(e))));
+      }
       const target = targetTemperature(entity);
       if (target && allowed('set_temperature') && !secure('set_temperature')) {
         const value = el('output', 'target');
@@ -277,15 +353,67 @@ export function createTile(first: Entity, ctx: TileContext): Tile {
           }, 600);
         };
         const row = el('div', 'row thermostat');
-        row.append(track(button('chip round', t('cooler'), '−', () => nudge(-1))), value, track(button('chip round', t('warmer'), '+', () => nudge(1))));
+        const cooler = track(button('chip round', t('cooler'), '−', () => nudge(-1)));
+        const warmer = track(button('chip round', t('warmer'), '+', () => nudge(1)));
+        row.append(cooler, value, warmer);
         body.append(row);
         updates.push((e) => {
+          // Home Assistant keeps the target of a unit that is off, but changing it does nothing until it runs.
+          const off = isOff(e);
+          row.classList.toggle('off', off);
+          if (off) cooler.disabled = warmer.disabled = true;
           const next = targetTemperature(e);
           if (!next || timer) return;
           pending = next.value;
           value.textContent = `${formatNumber(next.value, locale())}°`;
           value.setAttribute('aria-label', t('target', { value: value.textContent }));
         });
+      }
+      const picks = el('div', 'picks');
+      const pick = (setting: Key, options: readonly (readonly [string, string])[], onChange: (value: string) => void, valueOf: (e: Entity) => string) => {
+        const choice = picker(`${t(setting)}, ${entity.name}`, options, onChange);
+        const box = el('label', 'pick');
+        box.append(el('span', 'pick-label', t(setting)), track(choice.select));
+        picks.append(box);
+        updates.push((e) => choice.set(valueOf(e)));
+      };
+      const modes = climateModes(entity);
+      if (modes.length > 1 && usable({ action: 'set_hvac_mode' })) {
+        pick(
+          'climate.mode',
+          modes.map((mode) => [mode, tOr(`mode.${mode}`, humanise(mode))] as const),
+          (mode) => void act('set_hvac_mode', { hvac_mode: mode }),
+          // A unit that is off shows the mode it had; choosing one turns it on in that mode.
+          (e) => (climateModes(e).includes(e.state) ? e.state : (lastMode ?? '')),
+        );
+      }
+      for (const { setting, field, action, options } of climateSettings(entity)) {
+        if (!usable({ action })) continue;
+        pick(
+          `climate.${setting}`,
+          options.map((option) => [option, settingText(setting, option)] as const),
+          (option) => void act(action, { [field]: option }),
+          (e) => (typeof e.attributes[field] === 'string' ? (e.attributes[field] as string) : ''),
+        );
+      }
+      if (picks.childElementCount) body.append(picks);
+      break;
+    }
+    case 'select': {
+      if (allowed('select_option') && !secure('select_option')) {
+        const choice = picker(
+          entity.name,
+          listOf(entity, 'options').map((option) => [option, option] as const),
+          (option) => void act('select_option', { option }),
+        );
+        body.append(track(choice.select));
+        updates.push((e) => {
+          choice.set(e.state);
+          state.textContent = isUnavailable(e) ? stateText(e) : '';
+        });
+      } else {
+        tile.classList.add('value');
+        if (!ctx.canSecure(entity)) body.append(needsSecure());
       }
       break;
     }

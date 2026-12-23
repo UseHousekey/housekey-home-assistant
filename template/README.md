@@ -103,11 +103,11 @@ With Docker, Home Assistant calls Housekey's public address from inside your hom
 `apps/home` is an example app, built with Vite and TypeScript on top of `@housekey/client`, and yours to change:
 
 
-- tiles grouped by area, live: a switch for lights and switches, a brightness slider, up, stop and down for blinds, warmer and cooler for a thermostat, play, pause and volume for music, buttons for scenes and scripts, and values for sensors;
+- tiles grouped by area, live: a switch for lights and switches, a brightness slider, up, stop and down for blinds, warmer and cooler, on and off, the mode and the fan and swing settings for a thermostat or airco, a choice for selects, play, pause and volume for music, buttons for scenes and scripts, and values for sensors;
 - locks, garage doors and anything else that lets someone in **slide to open**, only for people with **Home: locks and doors**; a code field for locks and alarms that ask for one, emptied as soon as the code is sent;
 - only the controls a device supports, as Home Assistant reports them;
 - a dot that shows whether the app is live, a line of text when it isn't for a few seconds, and a switch for notifications on this device;
-- light and dark, for phones first, and installable with its own icon;
+- light and dark, for phones first, and installable with its own icon: the first time someone opens it in a phone's browser after joining, it offers once, full screen, to add it to the home screen (Chrome's own dialog on Android, the steps on iPhone and iPad), with "Use in the browser" to skip it. After that a quiet line with an **Install** button sits above the notifications switch until the app is installed, also on a computer whose browser can install it;
 - `{"simpleMode": true}` in someone's settings (their page in the admin section, **Advanced**) shows one larger column without sensors, without devices the person can't use, and without the sign-out button.
 
 To change how it looks, edit `apps/home/src/style.css`; the tiles are made in `apps/home/src/tiles.ts`. The module's [Building your own app](https://github.com/UseHousekey/housekey-home-assistant/blob/main/docs/build-your-own-app.md) describes what an app receives and may call, and ends with a prompt for an AI tool that builds a different app, such as a wall panel or a page for Grandma with three buttons.

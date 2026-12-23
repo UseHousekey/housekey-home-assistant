@@ -58,6 +58,8 @@ A label on a device shares its main entities, not its configuration and diagnost
 
 Changes to labels reach open apps within a few seconds, and everything else within 10 minutes.
 
+**Climate devices.** The template's home app shows an airco or thermostat as one tile: the target temperature with warmer and cooler, a switch to turn it off and on, its mode (heat, cool, dry and so on, as far as the device has them), and its fan and swing settings when the device has them. A label on the device also shares its other main entities, such as its energy use and indoor and outdoor temperature, each as a tile of its own; the fan speed and swing selects some integrations add are changeable tiles too. If you only want the one tile, put the label on the climate entity alone instead of on the device.
+
 **Sharing a location.** A `person` or `device_tracker` entity shows where someone is. Labelling one shares that person's location with everyone in the group, so only do that with their agreement.
 
 **What counts as secure.** Housekey knows which actions let someone in by the kind of device: unlocking a lock, disarming the alarm, and opening or moving a cover whose device class is garage, gate or door (or not known yet). **A switch, button, script or scene that opens a door, unlocks or disarms is not secure by itself**, and neither is a cover without such a device class: everyone in the group can use it. Many garage doors and gates are a relay switch or a button in Home Assistant. For each such device, do one of these:
@@ -232,7 +234,7 @@ Apps get each labelled entity on the group's live topic and call actions with `P
 |---|---|---|
 | lights, switches, fans, humidifiers, sirens | on, off, toggle, brightness, colour, speed, … | |
 | covers, valves | open, close, stop, position, tilt | covers that are garage doors, gates or doors, or whose device class isn't known yet: everything but stop |
-| climate, water heaters | temperature, mode, preset, fan mode, on, off | |
+| climate, water heaters | temperature, mode, preset, fan mode, swing mode, on, off | |
 | media players | play, pause, stop, next, previous, volume, mute, source, on, off | |
 | locks | lock | unlock, open |
 | alarm panels | arm home, away, night | disarm |

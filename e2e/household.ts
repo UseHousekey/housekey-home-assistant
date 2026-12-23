@@ -23,13 +23,34 @@ export function furnish(ha: FakeHomeAssistant): void {
   });
   add('climate.living_room', 'living_room', {
     state: 'heat',
-    attributes: { friendly_name: 'Thermostat', temperature: 20.5, current_temperature: 20.1, min_temp: 7, max_temp: 30, target_temp_step: 0.5, hvac_modes: ['off', 'heat'], hvac_action: 'heating' },
+    attributes: {
+      friendly_name: 'Thermostat',
+      temperature: 20.5,
+      current_temperature: 20.1,
+      min_temp: 7,
+      max_temp: 30,
+      target_temp_step: 0.5,
+      hvac_modes: ['off', 'heat', 'cool', 'auto'],
+      hvac_action: 'heating',
+      fan_modes: ['auto', 'low', 'high'],
+      fan_mode: 'auto',
+      swing_modes: ['off', 'vertical'],
+      swing_mode: 'off',
+      // Target temperature, fan mode, swing mode, turn off and turn on.
+      supported_features: 1 | 8 | 32 | 128 | 256,
+    },
   });
   add('cover.living_room_blinds', 'living_room', { state: 'open', attributes: { friendly_name: 'Blinds', current_position: 60, device_class: 'blind' } });
   add('scene.movie_night', 'living_room', { state: '2026-12-20T20:15:00+00:00', attributes: { friendly_name: 'Movie night' } });
   add('light.kitchen', 'kitchen', { state: 'off', attributes: { friendly_name: 'Kitchen light', brightness: null, ...light } });
   add('switch.coffee_machine', 'kitchen', { state: 'off', attributes: { friendly_name: 'Coffee machine' } });
+  add('select.dishwasher_programme', 'kitchen', { state: 'Eco', attributes: { friendly_name: 'Dishwasher programme', options: ['Eco', 'Quick', 'Intensive'] } });
   add('sensor.kitchen_temperature', 'kitchen', { state: '21.3', attributes: { friendly_name: 'Temperature', unit_of_measurement: '°C', device_class: 'temperature' } });
+  // Without turn_off and turn_on: its switch goes through the mode, back to the one it was in.
+  add('climate.hall_heater', 'hall', {
+    state: 'heat',
+    attributes: { friendly_name: 'Hall heater', temperature: 19, current_temperature: 18.5, hvac_modes: ['off', 'cool', 'heat'], hvac_action: 'heating', supported_features: 1 },
+  });
   add('lock.front_door', 'hall', { state: 'locked', attributes: { friendly_name: 'Front door' } });
   add('binary_sensor.back_door', 'hall', { state: 'off', attributes: { friendly_name: 'Back door', device_class: 'door' } });
   add('cover.garage_door', 'garage', { state: 'closed', attributes: { friendly_name: 'Garage door', device_class: 'garage', current_position: 0 } });
@@ -57,12 +78,18 @@ function apply(ha: FakeHomeAssistant, call: ServiceCall): void {
   switch (call.service) {
     case 'turn_on':
       if (call.domain === 'scene' || call.domain === 'script') return;
+      if (call.domain === 'climate') {
+        state = 'heat';
+        attributes.hvac_action = 'heating';
+        break;
+      }
       on(true);
       if (typeof call.body.brightness_pct === 'number') attributes.brightness = Math.round((call.body.brightness_pct / 100) * 255);
       else if (call.domain === 'light' && attributes.brightness === null) attributes.brightness = 255;
       break;
     case 'turn_off':
       on(false);
+      if (call.domain === 'climate') attributes.hvac_action = 'off';
       if (call.domain === 'light') attributes.brightness = null;
       break;
     case 'toggle':
@@ -85,6 +112,19 @@ function apply(ha: FakeHomeAssistant, call: ServiceCall): void {
       break;
     case 'set_temperature':
       attributes.temperature = call.body.temperature;
+      break;
+    case 'set_hvac_mode':
+      state = String(call.body.hvac_mode);
+      attributes.hvac_action = state === 'heat' ? 'heating' : state === 'cool' ? 'cooling' : state === 'off' ? 'off' : 'idle';
+      break;
+    case 'set_fan_mode':
+      attributes.fan_mode = call.body.fan_mode;
+      break;
+    case 'set_swing_mode':
+      attributes.swing_mode = call.body.swing_mode;
+      break;
+    case 'select_option':
+      state = String(call.body.option);
       break;
     case 'media_play_pause':
       state = state === 'playing' ? 'paused' : 'playing';

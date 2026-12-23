@@ -6,6 +6,7 @@
 import { api, can, HousekeyError, install, live, me, onAppChange, pairing, push, signOut, type LiveStatus, type Me, type PushState } from '@housekey/client';
 import { byArea, groupsOf, humanise, newRequestId, summarise, type Entity } from './devices';
 import { setLocale, t, tOr, type Key } from './i18n';
+import { addToHomeScreen, installable, offerNow, onDesktop, whileInstallable } from './install';
 import { createTile, signatureOf, type Tile, type TileContext } from './tiles';
 import './style.css';
 
@@ -300,6 +301,77 @@ function householdTile(): HTMLElement {
   return nav;
 }
 
+/** The greeting names the page, so focus lands there when an install screen closes. */
+function focusGreeting(): void {
+  const greeting = document.getElementById('greeting')!;
+  greeting.tabIndex = -1;
+  greeting.focus();
+}
+
+/** Call straight from a tap. Focus goes back to `from` afterwards, or to the greeting when that is gone. */
+function addFromTap(from?: HTMLElement): void {
+  const refocus = () => (from?.isConnected && !from.closest('[hidden]') ? from.focus() : focusGreeting());
+  addToHomeScreen().then(refocus, (err) => {
+    showError(err);
+    refocus();
+  });
+}
+
+/** A browser that offers installing a little late may still bring up the offer this long after start, not later. */
+const OFFER_WINDOW_MS = 5000;
+
+/** Full screen, once per browser on a phone or tablet that can add the app; see offerNow(). */
+function offerInstall(): void {
+  // Not over another dialog, and not while someone is already using a control.
+  if (document.querySelector('dialog[open], [data-hk-install]') || (document.activeElement && document.activeElement !== document.body)) return;
+  if (!offerNow()) return;
+  const heading = el('h2', undefined, t('install.heading'));
+  heading.id = 'offer-heading';
+  // The icon people will look for on their home screen; the heading already says what it is.
+  const icon = el('img', 'offer-icon');
+  icon.src = 'icon-512.png';
+  icon.alt = '';
+  const add = el('button', 'primary', t('install.add'));
+  add.type = 'button';
+  const browser = el('button', 'link', t('install.browser'));
+  browser.type = 'button';
+  const offer = el('dialog', 'offer');
+  offer.setAttribute('aria-labelledby', heading.id);
+  offer.append(icon, heading, el('p', undefined, t('install.why')), add, browser);
+  let adding = false;
+  add.addEventListener('click', () => {
+    adding = true;
+    // The framework's steps can't show above a modal dialog, so it closes first.
+    offer.close();
+    addFromTap();
+  });
+  browser.addEventListener('click', () => offer.close());
+  const stop = install.onChange(() => installable() || offer.close());
+  offer.addEventListener('close', () => {
+    stop();
+    offer.remove();
+    if (!adding) focusGreeting();
+  });
+  document.body.append(offer);
+  offer.showModal();
+}
+
+/** A quiet line above the notifications switch while this browser can add the app. */
+function installLine(): HTMLElement {
+  const text = el('p', 'setting-label', t(onDesktop() ? 'install.desktopHint' : 'install.hint'));
+  text.id = 'install-hint';
+  const button = el('button', 'chip', t('install.button'));
+  button.type = 'button';
+  button.setAttribute('aria-describedby', text.id);
+  button.addEventListener('click', () => addFromTap(button));
+  const row = el('div', 'setting');
+  row.append(text, button);
+  const box = el('div', 'settings install');
+  box.append(row);
+  whileInstallable((yes) => (box.hidden = !yes));
+  return box;
+}
+
 function pairingSection(): HTMLElement {
   const show = el('button', 'chip', t('pairButton'));
   show.type = 'button';
@@ -341,6 +413,8 @@ async function start() {
   // admin pairs from the admin section, and nobody can create one while the admin views as them.
   if (!readOnly && !can('admin') && install.platform() === 'ios-safari') main.append(pairingSection());
   const end: Node[] = [];
+  // Not while the admin views the app as someone: installing is that person's own choice.
+  if (!readOnly) end.push(installLine());
   if (groups.length) end.push(notificationsSwitch(readOnly));
   // Simple mode leaves out sign-out, so a shared tablet or a less confident person can't lose the session by accident.
   if (!readOnly && !simple) {
@@ -351,6 +425,10 @@ async function start() {
   }
   footer.replaceChildren(...end);
   document.body.dataset.ready = 'true';
+  if (!readOnly) {
+    offerInstall();
+    setTimeout(install.onChange(offerInstall), OFFER_WINDOW_MS);
+  }
 }
 
 void start();

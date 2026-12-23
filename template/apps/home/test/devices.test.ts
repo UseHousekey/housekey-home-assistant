@@ -1,7 +1,22 @@
 // Tests for the EXAMPLE home app's view of the entities (no browser needed).
-import { describe, expect, it } from 'vitest';
-import { brightnessPercent, byArea, groupsOf, kindOf, formatMeasurement, offers, stepTemperature, summarise, targetTemperature, type Entity } from '../src/devices';
-import { t, type Key } from '../src/i18n';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import {
+  brightnessPercent,
+  byArea,
+  climateModes,
+  climatePower,
+  climateSettings,
+  groupsOf,
+  kindOf,
+  formatMeasurement,
+  offers,
+  stepTemperature,
+  summarise,
+  targetTemperature,
+  type Entity,
+} from '../src/devices';
+import { setLocale, t, type Key } from '../src/i18n';
+import { settingText, stateText } from '../src/tiles';
 
 function entity(id: string, fields: Partial<Entity> = {}): Entity {
   const domain = id.split('.')[0]!;
@@ -90,5 +105,86 @@ describe('home app', () => {
     ]);
     expect(summary.lightsOn).toBe(2);
     expect(summary.attention.map((e) => e.id)).toEqual(['lock.front', 'cover.garage']);
+  });
+
+  describe('a climate device', () => {
+    const CLIMATE_ACTIONS = ['set_temperature', 'set_hvac_mode', 'set_preset_mode', 'set_fan_mode', 'set_swing_mode', 'set_swing_horizontal_mode', 'turn_on', 'turn_off'];
+    // setLocale sets the page's lang; these tests have no page.
+    beforeAll(() => vi.stubGlobal('document', { documentElement: {} }));
+    afterAll(() => {
+      setLocale('en');
+      vi.unstubAllGlobals();
+    });
+    const airco = (attributes: Record<string, unknown> = {}, state = 'cool') =>
+      entity('climate.airco', { state, actions: CLIMATE_ACTIONS, attributes: { hvac_modes: ['off', 'cool', 'heat', 'dry'], supported_features: 1 | 8 | 32 | 128 | 256, ...attributes } });
+
+    it('turns off and on with turn_off and turn_on when it supports them', () => {
+      expect(climatePower(airco(), null)).toEqual({ off: { action: 'turn_off' }, on: { action: 'turn_on' } });
+    });
+
+    it('turns off by its mode without turn_off, and back on in the last mode it was seen in', () => {
+      const old = airco({ supported_features: 1 }, 'off');
+      expect(climatePower(old, 'heat')).toEqual({ off: { action: 'set_hvac_mode', data: { hvac_mode: 'off' } }, on: { action: 'set_hvac_mode', data: { hvac_mode: 'heat' } } });
+      expect(climatePower(old, null)?.on).toEqual({ action: 'set_hvac_mode', data: { hvac_mode: 'cool' } });
+      expect(climatePower(old, 'fan_only')?.on).toEqual({ action: 'set_hvac_mode', data: { hvac_mode: 'cool' } });
+      expect(climatePower(airco({ supported_features: 1 | 256 }), 'heat')).toEqual({ off: { action: 'set_hvac_mode', data: { hvac_mode: 'off' } }, on: { action: 'turn_on' } });
+    });
+
+    it('has no power switch when it cannot be turned off', () => {
+      expect(climatePower(airco({ supported_features: 1, hvac_modes: ['heat', 'cool'] }), null)).toBeNull();
+      expect(climatePower(airco({ supported_features: 1, hvac_modes: ['off'] }), null)).toBeNull();
+      expect(climatePower(entity('climate.a', { state: 'heat', actions: ['set_temperature'], attributes: { hvac_modes: ['off', 'heat'] } }), null)).toBeNull();
+      expect(climatePower(entity('water_heater.a', { state: 'eco', actions: ['turn_on', 'turn_off'] }), null)).toBeNull();
+    });
+
+    it('offers the modes it lists, without off', () => {
+      expect(climateModes(airco())).toEqual(['cool', 'heat', 'dry']);
+      expect(climateModes(airco({ hvac_modes: ['off', 'heat', 42, ''] }))).toEqual(['heat']);
+      expect(climateModes(airco({ hvac_modes: undefined }))).toEqual([]);
+    });
+
+    it('offers fan and swing only where it lists them and supports them', () => {
+      expect(climateSettings(airco())).toEqual([]);
+      const full = airco({ supported_features: 8 | 32 | 512, fan_modes: ['auto', 'low', 'high'], swing_modes: ['off', 'vertical'], swing_horizontal_modes: ['off', 'on'] });
+      expect(climateSettings(full)).toEqual([
+        { setting: 'fan', field: 'fan_mode', action: 'set_fan_mode', options: ['auto', 'low', 'high'] },
+        { setting: 'swing', field: 'swing_mode', action: 'set_swing_mode', options: ['off', 'vertical'] },
+        { setting: 'swingHorizontal', field: 'swing_horizontal_mode', action: 'set_swing_horizontal_mode', options: ['off', 'on'] },
+      ]);
+      const noSwing = airco({ supported_features: 8, fan_modes: ['auto', 'low'], swing_modes: ['off', 'vertical'], swing_horizontal_modes: ['off', 'on'] });
+      expect(climateSettings(noSwing).map((s) => s.setting)).toEqual(['fan']);
+      const unlisted = airco({ supported_features: 8 | 32 | 512, fan_modes: ['auto', 'low'] });
+      expect(climateSettings(unlisted).map((s) => s.setting)).toEqual(['fan']);
+      const oneChoice = airco({ supported_features: 8 | 32, fan_modes: ['auto'], swing_modes: ['off', 'on'] });
+      expect(climateSettings(oneChoice).map((s) => s.setting)).toEqual(['swing']);
+      const notAllowed = { ...full, actions: ['set_temperature', 'set_fan_mode'] };
+      expect(climateSettings(notAllowed).map((s) => s.setting)).toEqual(['fan']);
+    });
+
+    it('shows the mode, or Off, with what it is doing', () => {
+      setLocale('en');
+      expect(stateText(airco({ current_temperature: 21.2, hvac_action: 'heating' }, 'heat'))).toBe('Heating · Now 21.2°');
+      expect(stateText(airco({ current_temperature: 21.2, hvac_action: 'idle' }, 'dry'))).toBe('Dry · Now 21.2°');
+      expect(stateText(airco({ current_temperature: 21.2, hvac_action: 'off' }, 'off'))).toBe('Off · Now 21.2°');
+      expect(stateText(airco({ hvac_action: 'heating' }, 'off'))).toBe('Off');
+    });
+
+    it('names fan and swing values, translated where Home Assistant defines them', () => {
+      setLocale('nl');
+      expect(settingText('fan', 'low')).toBe('Laag');
+      expect(settingText('swing', 'vertical')).toBe('Verticaal');
+      expect(settingText('swingHorizontal', 'on')).toBe('Aan');
+      expect(settingText('fan', 'quiet_mode')).toBe('Quiet_mode');
+      setLocale('en');
+      expect(settingText('fan', 'diffuse')).toBe('Diffuse');
+      expect(settingText('swing', 'swing')).toBe('Swing');
+    });
+  });
+
+  it('makes a select with options changeable, and one without them a value', () => {
+    expect(kindOf(entity('select.fan_speed', { state: 'Auto', actions: ['select_option'], attributes: { options: ['Auto', 'Low', 'High'] } }))).toBe('select');
+    expect(kindOf(entity('input_select.house_mode', { state: 'Home', actions: ['select_option'], attributes: { options: ['Home', 'Away'] } }))).toBe('select');
+    expect(kindOf(entity('select.fan_speed', { state: 'Auto', actions: [], attributes: { options: ['Auto', 'Low'] } }))).toBe('value');
+    expect(kindOf(entity('select.fan_speed', { state: 'Auto', actions: ['select_option'] }))).toBe('value');
   });
 });

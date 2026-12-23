@@ -2,7 +2,7 @@
 // built, on wrangler dev or the Node server, connected to a fake Home Assistant.
 import { mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
-import { expect, test, type Browser, type BrowserContext, type Locator, type Page } from '@playwright/test';
+import { devices, expect, test, type Browser, type BrowserContext, type Locator, type Page } from '@playwright/test';
 import { FakeHomeAssistant } from '../test/fake-home-assistant.js';
 import { furnish } from './household.js';
 import { freePort, SITE, startServer, stopServer, TARGET, type Server } from './instance.js';
@@ -92,6 +92,8 @@ function adminSend(method: string, path: string, body?: unknown): Promise<any> {
 }
 
 let aliceInvite = '';
+/** The role with the home group, for people added in later tests. */
+let familyRole = '';
 let bobInvite = '';
 
 test('setup, then roles and invites in the admin section', async ({ browser }) => {
@@ -124,6 +126,7 @@ test('setup, then roles and invites in the admin section', async ({ browser }) =
   const bob = (await adminSend('POST', '/people', { name: 'Bob' })).person.id;
   await adminSend('PUT', `/people/${bob}/roles`, { roleIds: [family] });
   const invites = { alice: (await adminSend('POST', `/people/${alice}/invites`, {})).url, bob: (await adminSend('POST', `/people/${bob}/invites`, {})).url };
+  familyRole = family;
   aliceInvite = invites.alice;
   bobInvite = invites.bob;
 });
@@ -155,6 +158,55 @@ test('Bob sees the labelled devices live and switches a light', async ({ browser
   // A change made in Home Assistant itself shows too.
   ha.setState('sensor.power', { state: '1450', attributes: { friendly_name: 'Power use', unit_of_measurement: 'W', device_class: 'power' } });
   await expect(tile(page, 'sensor.power').locator('.tile-state')).toHaveText('1,450 W');
+
+  // The thermostat: power, mode, fan and swing in its tile, each with the call Home Assistant expects.
+  const climateCalls = () => ha.calls.filter((c) => c.domain === 'climate').map((c) => ({ service: c.service, ...c.body }));
+  const thermostat = tile(page, 'climate.living_room');
+  await expect(thermostat.locator('.tile-state')).toHaveText('Heating · Now 20.1°');
+  const power = thermostat.getByRole('switch', { name: 'Thermostat' });
+  await expect(power).toHaveAttribute('aria-checked', 'true');
+  await power.click();
+  await expect.poll(climateCalls).toContainEqual({ service: 'turn_off', entity_id: 'climate.living_room' });
+  await expect(power).toHaveAttribute('aria-checked', 'false');
+  await expect(thermostat.locator('.tile-state')).toHaveText('Off · Now 20.1°');
+  await expect(thermostat.getByRole('button', { name: 'Warmer' })).toBeDisabled();
+  await power.click();
+  await expect.poll(climateCalls).toContainEqual({ service: 'turn_on', entity_id: 'climate.living_room' });
+  await expect(power).toHaveAttribute('aria-checked', 'true');
+  await expect(thermostat.getByRole('button', { name: 'Warmer' })).toBeEnabled();
+  const mode = thermostat.getByRole('combobox', { name: 'Mode, Thermostat' });
+  await expect(mode).toHaveValue('heat');
+  await expect(mode.locator('option')).toHaveText(['Heat', 'Cool', 'Auto']);
+  await mode.selectOption('cool');
+  await expect.poll(climateCalls).toContainEqual({ service: 'set_hvac_mode', entity_id: 'climate.living_room', hvac_mode: 'cool' });
+  await expect(thermostat.locator('.tile-state')).toHaveText('Cooling · Now 20.1°');
+  const fan = thermostat.getByRole('combobox', { name: 'Fan, Thermostat' });
+  await expect(fan).toHaveValue('auto');
+  await expect(fan.locator('option')).toHaveText(['Auto', 'Low', 'High']);
+  await fan.selectOption('low');
+  await expect.poll(climateCalls).toContainEqual({ service: 'set_fan_mode', entity_id: 'climate.living_room', fan_mode: 'low' });
+  await thermostat.getByRole('combobox', { name: 'Swing, Thermostat' }).selectOption('vertical');
+  await expect.poll(climateCalls).toContainEqual({ service: 'set_swing_mode', entity_id: 'climate.living_room', swing_mode: 'vertical' });
+  await expect(thermostat.getByRole('combobox', { name: /Horizontal swing/ })).toHaveCount(0);
+
+  const heater = tile(page, 'climate.hall_heater');
+  const heaterPower = heater.getByRole('switch', { name: 'Hall heater' });
+  const heaterCalls = () => ha.calls.filter((c) => c.body.entity_id === 'climate.hall_heater').map((c) => ({ service: c.service, ...c.body }));
+  await heaterPower.click();
+  await expect(heaterPower).toHaveAttribute('aria-checked', 'false');
+  await expect(heater.locator('.tile-state')).toHaveText('Off · Now 18.5°');
+  await heaterPower.click();
+  await expect(heaterPower).toHaveAttribute('aria-checked', 'true');
+  // Back to heat, the mode it was in, not cool, the first one it lists.
+  expect(heaterCalls()).toEqual([
+    { service: 'set_hvac_mode', entity_id: 'climate.hall_heater', hvac_mode: 'off' },
+    { service: 'set_hvac_mode', entity_id: 'climate.hall_heater', hvac_mode: 'heat' },
+  ]);
+
+  const programme = tile(page, 'select.dishwasher_programme').getByRole('combobox', { name: 'Dishwasher programme' });
+  await expect(programme).toHaveValue('Eco');
+  await programme.selectOption('Quick');
+  await expect.poll(() => ha.calls.filter((c) => c.domain === 'select').map((c) => c.body)).toEqual([{ entity_id: 'select.dishwasher_programme', option: 'Quick' }]);
 
   // Bob has no permission for locks and doors: no slide, and the server refuses the action anyway.
   await expect(tile(page, 'lock.front_door').locator('.slide')).toHaveCount(0);
@@ -234,6 +286,94 @@ test('Alice slides to unlock the front door', async ({ browser }) => {
   await expect(tile(page, 'switch.sprinkler')).toHaveCount(0, { timeout: 15_000 });
   await expect(tile(page, 'light.porch')).toHaveAttribute('data-marked', 'yes');
   await context.close();
+});
+
+/** Someone new with the home group, joined in a fresh context: their first start of the app in this browser. */
+async function newcomer(context: BrowserContext, name: string): Promise<Page> {
+  const person = (await adminSend('POST', '/people', { name })).person.id;
+  await adminSend('PUT', `/people/${person}/roles`, { roleIds: [familyRole] });
+  const page = await context.newPage();
+  await joinWith(page, (await adminSend('POST', `/people/${person}/invites`, {})).url);
+  return page;
+}
+
+const offer = (page: Page): Locator => page.getByRole('dialog', { name: 'Keep Home one tap away' });
+const installLine = (page: Page): Locator => page.locator('footer .install');
+
+/**
+ * Chrome's install offer, which a headless browser never sends: dispatched on every page of the
+ * context, with a prompt() that counts its calls instead of showing a dialog.
+ */
+async function fakeInstallOffer(context: BrowserContext): Promise<void> {
+  await context.addInitScript(() => {
+    addEventListener('DOMContentLoaded', () => {
+      const event = Object.assign(new Event('beforeinstallprompt', { cancelable: true }), {
+        prompt: async () => {
+          const counted = window as { prompted?: number };
+          counted.prompted = (counted.prompted ?? 0) + 1;
+        },
+        userChoice: Promise.resolve({ outcome: 'dismissed', platform: 'web' }),
+      });
+      dispatchEvent(event);
+      (window as { offerHeldBack?: boolean }).offerHeldBack = event.defaultPrevented;
+    });
+  });
+}
+
+test('the app offers to be added to the home screen once, then quietly', async ({ browser }) => {
+  test.setTimeout(60_000);
+  // On iPhone it can only be added by hand: the offer shows the steps, and closing it is remembered.
+  const iphone = await browser.newContext({ ...devices['iPhone 13'] });
+  const grandma = await newcomer(iphone, 'Grandma');
+  await expect(offer(grandma)).toBeVisible();
+  await expect(offer(grandma).getByRole('button', { name: 'Add to home screen' })).toBeFocused();
+  await offer(grandma).getByRole('button', { name: 'Use in the browser' }).click();
+  await expect(offer(grandma)).toHaveCount(0);
+  await expect(grandma.locator('#greeting')).toBeFocused();
+  await grandma.reload();
+  await expect(grandma.locator('body[data-ready=true]')).toHaveCount(1);
+  await grandma.waitForTimeout(500);
+  await expect(offer(grandma)).toHaveCount(0);
+  // Escape closes it too.
+  await grandma.evaluate(() => localStorage.removeItem('home.installOffer'));
+  await grandma.reload();
+  await expect(offer(grandma)).toBeVisible();
+  await grandma.keyboard.press('Escape');
+  await expect(offer(grandma)).toHaveCount(0);
+  // The line sits just above the notifications switch, and shows the steps too.
+  await expect(installLine(grandma)).toBeVisible();
+  await expect(grandma.locator('footer > *').nth(0)).toHaveClass(/install/);
+  await expect(grandma.locator('footer > *').nth(1)).toHaveAttribute('data-push', /.+/);
+  await installLine(grandma).getByRole('button', { name: 'Install' }).click();
+  await expect(grandma.locator('[data-hk-install]')).toHaveCount(1);
+  await iphone.close();
+
+  // On Android Chrome the offer opens the browser's own dialog, and the browser's banner is held back.
+  const android = await browser.newContext({ ...devices['Pixel 7'] });
+  await fakeInstallOffer(android);
+  const carol = await newcomer(android, 'Carol');
+  expect(await carol.evaluate(() => (window as { offerHeldBack?: boolean }).offerHeldBack)).toBe(true);
+  await offer(carol).getByRole('button', { name: 'Add to home screen' }).click();
+  await expect(offer(carol)).toHaveCount(0);
+  expect(await carol.evaluate(() => (window as { prompted?: number }).prompted)).toBe(1);
+  await carol.reload();
+  await expect(carol.locator('body[data-ready=true]')).toHaveCount(1);
+  await expect(installLine(carol)).toBeVisible();
+  await expect(offer(carol)).toHaveCount(0);
+  await carol.evaluate(() => dispatchEvent(new Event('appinstalled')));
+  await expect(installLine(carol)).toBeHidden();
+  await android.close();
+
+  // A computer gets no offer, only the line, which opens the browser's dialog.
+  const desktop = await browser.newContext();
+  await fakeInstallOffer(desktop);
+  const dave = await newcomer(desktop, 'Dave');
+  await expect(installLine(dave)).toContainText('Installed, Home opens in its own window.');
+  await expect(offer(dave)).toHaveCount(0);
+  await installLine(dave).getByRole('button', { name: 'Install' }).click();
+  expect(await dave.evaluate(() => (window as { prompted?: number }).prompted)).toBe(1);
+  await expect(installLine(dave)).toBeHidden();
+  await desktop.close();
 });
 
 async function screenshot(page: Page, file: string): Promise<void> {

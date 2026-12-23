@@ -157,7 +157,9 @@ Every secure action and every action that carried a `code` is logged (the code i
 | `climate` | `set_temperature` | `temperature`, `target_temp_low`, `target_temp_high` (numbers), `hvac_mode` |
 | | `set_hvac_mode` | `hvac_mode` (`off`, `heat`, `cool`, `heat_cool`, `auto`, `dry`, `fan_only`), required |
 | | `set_preset_mode` | `preset_mode`, required |
-| | `set_fan_mode` | `fan_mode`, required |
+| | `set_fan_mode` | `fan_mode` (text; Home Assistant refuses a mode the entity doesn't list in `fan_modes`), required |
+| | `set_swing_mode` | `swing_mode` (text; Home Assistant refuses a mode the entity doesn't list in `swing_modes`), required |
+| | `set_swing_horizontal_mode` | `swing_horizontal_mode` (text; Home Assistant refuses a mode the entity doesn't list in `swing_horizontal_modes`; Home Assistant 2024.12 or later), required |
 | | `turn_on`, `turn_off` | |
 | `water_heater` | `set_temperature` | `temperature`, required; `operation_mode` |
 | | `set_operation_mode` | `operation_mode`, required |
@@ -232,8 +234,9 @@ app contract (github.com/UseHousekey/housekey/blob/main/docs/app-contract.md) fi
 - Group the tiles by entity.area ("Other" when null), sorted by name. Show the state with units
   (attributes.unit_of_measurement) and draw controls only for the actions in entity.actions:
   a toggle for on/off devices, a brightness slider for lights (attributes.brightness, 0-255),
-  up/stop/down for covers, -/+ for climate (attributes.temperature), play/pause and volume for
-  media players, a button for scenes, scripts and buttons, plain values for sensors.
+  up/stop/down for covers, -/+ for climate (attributes.temperature) with on/off, the mode
+  (attributes.hvac_modes) and the fan and swing modes it lists, play/pause and volume for
+  media players, a choice of attributes.options for selects, a button for scenes, scripts and buttons, plain values for sensors.
 - Call actions with api('homeassistant', '/call', { json: { entity, action, data } }). Don't change
   the tile until the new state arrives on the topic. Show errors (HousekeyError code and message).
 - Actions in entity.secureActions (unlock, open a garage door, disarm) only when

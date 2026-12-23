@@ -90,6 +90,8 @@ const climate: Domain = {
   set_hvac_mode: { fields: { hvac_mode: { type: 'string', max: 16, values: ['off', 'heat', 'cool', 'heat_cool', 'auto', 'dry', 'fan_only'] } }, required: ['hvac_mode'] },
   set_preset_mode: { fields: { preset_mode: str() }, required: ['preset_mode'] },
   set_fan_mode: { fields: { fan_mode: str() }, required: ['fan_mode'] },
+  set_swing_mode: { fields: { swing_mode: str() }, required: ['swing_mode'] },
+  set_swing_horizontal_mode: { fields: { swing_horizontal_mode: str() }, required: ['swing_horizontal_mode'] },
   turn_on: plain,
   turn_off: plain,
 };

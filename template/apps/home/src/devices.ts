@@ -5,11 +5,12 @@ import type { HomeAssistantEntity } from '@housekey/home-assistant';
 export type Entity = HomeAssistantEntity;
 
 /** How a tile looks and which controls it gets. */
-export type Kind = 'light' | 'toggle' | 'cover' | 'climate' | 'media' | 'lock' | 'alarm' | 'run' | 'value';
+export type Kind = 'light' | 'toggle' | 'cover' | 'climate' | 'media' | 'lock' | 'alarm' | 'run' | 'select' | 'value';
 
 const GROUP_PERMISSION = /^homeassistant\.([a-z][a-z0-9]*)$/;
 const TOGGLES = new Set(['switch', 'input_boolean', 'fan', 'humidifier', 'siren']);
 const RUNS = new Set(['scene', 'script', 'button', 'input_button']);
+const SELECTS = new Set(['select', 'input_select']);
 
 /** The module's groups this person may see: one per `homeassistant.<group>` permission. */
 export function groupsOf(permissions: readonly string[]): string[] {
@@ -25,6 +26,7 @@ const number = (value: unknown): number | null => (typeof value === 'number' && 
 const FEATURES: Record<string, Record<string, number>> = {
   cover: { open_cover: 1, close_cover: 2, set_cover_position: 4, stop_cover: 8 },
   media_player: { media_pause: 1, volume_set: 4, turn_on: 128, turn_off: 256, media_play: 16384, media_play_pause: 1 | 16384 },
+  climate: { set_fan_mode: 8, set_swing_mode: 32, turn_off: 128, turn_on: 256, set_swing_horizontal_mode: 512 },
 };
 
 /** Whether the entity offers `action`, to anyone in the group or only with the secure permission, and the device supports it. */
@@ -45,6 +47,7 @@ export function kindOf(entity: Entity): Kind {
   if (domain === 'lock') return 'lock';
   if (domain === 'alarm_control_panel') return 'alarm';
   if (RUNS.has(domain)) return 'run';
+  if (SELECTS.has(domain)) return offers(entity, 'select_option') && listOf(entity, 'options').length > 0 ? 'select' : 'value';
   return 'value';
 }
 
@@ -114,6 +117,63 @@ export function stepTemperature(target: Target, direction: 1 | -1): number {
   return Math.min(target.max, Math.max(target.min, Number(next.toFixed(2))));
 }
 
+/** A list attribute's texts, such as `hvac_modes` or a select's `options`; empty when the entity has none. */
+export function listOf(entity: Entity, attribute: string): string[] {
+  const list = entity.attributes[attribute];
+  return Array.isArray(list) ? list.filter((item): item is string => typeof item === 'string' && item !== '') : [];
+}
+
+/** The modes a thermostat can run in, without `off`, which its power switch covers. */
+export function climateModes(entity: Entity): string[] {
+  return entity.domain === 'climate' ? listOf(entity, 'hvac_modes').filter((mode) => mode !== 'off') : [];
+}
+
+export interface Call {
+  action: string;
+  data?: Record<string, unknown>;
+}
+
+/**
+ * How a thermostat is switched off and on: with `turn_off` and `turn_on` where it supports them, else by
+ * setting its mode to `off` and back to `lastMode` (the last mode it was seen in) or its first mode.
+ * Null when it can't be switched both ways.
+ */
+export function climatePower(entity: Entity, lastMode: string | null): { off: Call; on: Call } | null {
+  if (entity.domain !== 'climate') return null;
+  const byMode = offers(entity, 'set_hvac_mode');
+  const modes = climateModes(entity);
+  const mode = lastMode !== null && modes.includes(lastMode) ? lastMode : modes[0];
+  const off: Call | null = offers(entity, 'turn_off')
+    ? { action: 'turn_off' }
+    : byMode && listOf(entity, 'hvac_modes').includes('off')
+      ? { action: 'set_hvac_mode', data: { hvac_mode: 'off' } }
+      : null;
+  const on: Call | null = offers(entity, 'turn_on') ? { action: 'turn_on' } : byMode && mode ? { action: 'set_hvac_mode', data: { hvac_mode: mode } } : null;
+  return off && on ? { off, on } : null;
+}
+
+export type ClimateSetting = 'fan' | 'swing' | 'swingHorizontal';
+
+export interface SettingChoice {
+  setting: ClimateSetting;
+  /** The attribute that holds the current value, and the action's field of the same name. */
+  field: string;
+  action: string;
+  options: string[];
+}
+
+const SETTING_FIELDS: Record<ClimateSetting, string> = { fan: 'fan_mode', swing: 'swing_mode', swingHorizontal: 'swing_horizontal_mode' };
+
+/** The fan and swing settings a thermostat lists and supports; a list of one is no choice, so it is left out. */
+export function climateSettings(entity: Entity): SettingChoice[] {
+  if (entity.domain !== 'climate') return [];
+  return (Object.entries(SETTING_FIELDS) as [ClimateSetting, string][]).flatMap(([setting, field]) => {
+    const action = `set_${field}`;
+    const options = listOf(entity, `${field}s`);
+    return offers(entity, action) && options.length > 1 ? [{ setting, field, action, options }] : [];
+  });
+}
+
 export interface Area {
   /** The area's name, or null for devices without an area. */
   name: string | null;
@@ -159,10 +219,14 @@ export function binaryMeaning(entity: Entity): 'open' | 'detected' | 'wet' | 'pr
   return 'plain';
 }
 
+/** A text with its first letter capitalised, for values from a device that have no translation. */
+export function capitalise(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
 /** A state such as `not_home` or `heat_cool` as readable words, when there is no translation. */
 export function humanise(state: string): string {
-  const text = state.replaceAll('_', ' ');
-  return text.charAt(0).toUpperCase() + text.slice(1);
+  return capitalise(state.replaceAll('_', ' '));
 }
 
 export interface Summary {

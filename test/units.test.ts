@@ -110,6 +110,26 @@ describe('the allowlist', () => {
     expect(checkAction('input_select', 'select_option', { option: 'Away' }, '', false)).toMatchObject({ secure: false });
   });
 
+  it('allows the fan and swing modes of climate, each with its own field only', () => {
+    expect(checkAction('climate', 'set_fan_mode', { fan_mode: 'low' }, '', false)).toEqual({ secure: false, data: { fan_mode: 'low' } });
+    expect(checkAction('climate', 'set_swing_mode', { swing_mode: 'vertical' }, '', false)).toEqual({ secure: false, data: { swing_mode: 'vertical' } });
+    expect(checkAction('climate', 'set_swing_horizontal_mode', { swing_horizontal_mode: 'on' }, '', false)).toEqual({ secure: false, data: { swing_horizontal_mode: 'on' } });
+    expect(checkAction('climate', 'set_swing_mode', { swing_mode: 'on' }, '', true)).toMatchObject({ secure: true });
+    const reason = (action: string, data?: unknown) => {
+      const result = checkAction('climate', action, data, '', false);
+      return 'reason' in result ? result.reason : 'allowed';
+    };
+    expect(reason('set_swing_mode', { swing_mode: 'on', entity_id: 'lock.front_door' })).toBe('unknown_key');
+    expect(reason('set_swing_mode', { swing_horizontal_mode: 'on' })).toBe('unknown_key');
+    expect(reason('set_swing_horizontal_mode', { swing_mode: 'on' })).toBe('unknown_key');
+    expect(reason('set_swing_mode', {})).toBe('missing_key');
+    expect(reason('set_swing_horizontal_mode')).toBe('missing_key');
+    expect(reason('set_swing_mode', { swing_mode: '' })).toBe('invalid_value');
+    expect(reason('set_swing_horizontal_mode', { swing_horizontal_mode: 'x'.repeat(256) })).toBe('invalid_value');
+    expect(reason('set_swing_mode', { swing_mode: 3 })).toBe('invalid_value');
+    expect(reason('set_aux_heat', { aux_heat: true })).toBe('unknown_action');
+  });
+
   it('refuses everything else with a reason', () => {
     const reason = (domain: string, action: unknown, data?: unknown) => {
       const result = checkAction(domain, action, data, '', false);

@@ -55,7 +55,8 @@ body {
 }
 
 button,
-input {
+input,
+select {
   font: inherit;
   color: inherit;
 }
@@ -378,14 +379,53 @@ h1 {
   font-variant-numeric: tabular-nums;
 }
 
+.thermostat.off .target {
+  color: var(--muted);
+}
+
+/* The settings of a thermostat side by side, two on a phone, so five settings still fit one tile. */
+.picks {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(6.5rem, 1fr));
+  gap: 0.5rem;
+}
+
+.pick {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.pick-label {
+  padding-left: 0.875rem;
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+.pick-select {
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0 2rem 0 0.875rem;
+  border: 0;
+  border-radius: 999px;
+  background: var(--control) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%236b6f76' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 0.875rem center / 0.75rem;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  appearance: none;
+  cursor: pointer;
+}
+
 button:disabled,
-input:disabled {
+input:disabled,
+select:disabled {
   cursor: default;
   opacity: 0.5;
 }
 
 button:focus-visible,
 input:focus-visible,
+select:focus-visible,
 a:focus-visible {
   outline: 3px solid var(--cool);
   outline-offset: 2px;
@@ -615,6 +655,79 @@ footer {
 
 .settings .small {
   margin: 0.5rem 0 0;
+}
+
+.install .setting-label {
+  margin: 0;
+}
+
+.install .chip {
+  flex: none;
+}
+
+/* Focus lands on the greeting when an install screen closes; it is a heading, not a control. */
+#greeting:focus {
+  outline: none;
+}
+
+.offer {
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  padding: calc(2rem + env(safe-area-inset-top)) 1.5rem calc(2rem + env(safe-area-inset-bottom));
+  border: 0;
+  background: var(--bg);
+  color: var(--ink);
+  text-align: center;
+}
+
+.offer[open] {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+}
+
+.offer::backdrop {
+  background: var(--bg);
+}
+
+.offer-icon {
+  width: 6rem;
+  height: 6rem;
+  border-radius: 1.5rem;
+  box-shadow: var(--shadow);
+}
+
+.offer h2 {
+  max-width: 14em;
+  margin: 0.5rem 0 0;
+  font-size: 1.75rem;
+  line-height: 1.2;
+  text-wrap: balance;
+}
+
+.offer p {
+  max-width: 24rem;
+  margin: 0;
+  color: var(--muted);
+  text-wrap: pretty;
+}
+
+.offer .primary {
+  width: min(100%, 20rem);
+  min-height: 3.25rem;
+  margin-top: 1rem;
+  border: 0;
+  border-radius: 999px;
+  background: var(--accent);
+  /* Dark on the orange in both themes: white on it is too faint to read. */
+  color: #1f2328;
+  font-weight: 600;
+  cursor: pointer;
 }
 
 .link {
