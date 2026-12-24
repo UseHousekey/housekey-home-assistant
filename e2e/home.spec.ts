@@ -310,6 +310,43 @@ test('someone without a role sees the devices once the admin gives them one, wit
   await context.close();
 });
 
+test('a device revoked while the home app is open keeps showing why', async ({ browser }) => {
+  const context = await phone(browser);
+  const page = await newcomer(context, 'Ezra');
+  await expect(tile(page, 'light.kitchen')).toHaveCount(1, { timeout: 10_000 });
+  await expect(page.locator('#dot')).toHaveAttribute('data-status', 'live');
+  const person = await page.evaluate(async () => ((await (await fetch('/api/me')).json()) as { person: { id: string } }).person.id);
+  const url = page.url();
+
+  await adminSend('POST', `/people/${person}/sessions/revoke`, {});
+  const noAccess = page.locator('[data-hk-no-access]');
+  await expect(noAccess).toHaveCount(1, { timeout: 10_000 });
+  await page.waitForTimeout(3_000);
+  await expect(noAccess).toHaveCount(1);
+  expect(page.url()).toBe(url);
+  await context.close();
+});
+
+test('a device revoked while the home app is open keeps showing why, also when another tab already lost the cookie', async ({ browser }) => {
+  const context = await phone(browser);
+  const page = await newcomer(context, 'Fern');
+  await expect(tile(page, 'light.kitchen')).toHaveCount(1, { timeout: 10_000 });
+  await expect(page.locator('#dot')).toHaveAttribute('data-status', 'live');
+  const person = await page.evaluate(async () => ((await (await fetch('/api/me')).json()) as { person: { id: string } }).person.id);
+  const url = page.url();
+
+  // Another tab of the same browser (Chrome and the installed app share cookies) asked first and got
+  // the dead session's cookie removed, so this page's own requests no longer say revoked.
+  await context.clearCookies();
+  await adminSend('POST', `/people/${person}/sessions/revoke`, {});
+  const noAccess = page.locator('[data-hk-no-access]');
+  await expect(noAccess).toHaveCount(1, { timeout: 10_000 });
+  await page.waitForTimeout(3_000);
+  await expect(noAccess).toHaveCount(1);
+  expect(page.url()).toBe(url);
+  await context.close();
+});
+
 /** Someone new with the home group, joined in a fresh context: their first start of the app in this browser. */
 async function newcomer(context: BrowserContext, name: string): Promise<Page> {
   const person = (await adminSend('POST', '/people', { name })).person.id;
