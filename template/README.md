@@ -39,9 +39,13 @@ You need a free [Cloudflare](https://dash.cloudflare.com/sign-up) account and a 
 - **SETUP_CODE**: a random code of 16 or more characters from your password manager, or empty (see the starter's [Finding the setup code](https://github.com/UseHousekey/housekey-starter#finding-the-setup-code));
 - **HOMEASSISTANT_URL**: Home Assistant's `https://` address, only the scheme and host, such as `https://ha.example.com`;
 - **HOMEASSISTANT_TOKEN**: the token from step 1;
-- **HOMEASSISTANT_NOTIFY_SECRET**: empty for now; see [Notifications](#notifications).
+- **HOMEASSISTANT_NOTIFY_SECRET**: empty for now; see [Notifications](#notifications);
+- **LOCALE**: `en`, or `nl` for a Dutch interface;
+- turn off **Enable Preview builds** (the starter's [Updating](https://github.com/UseHousekey/housekey-starter#updating) says why).
 
-Then follow the starter's [quick start](https://github.com/UseHousekey/housekey-starter#quick-start) from step 2: wait for the build, do the setup right away, and continue with [3. Roles and invites](#3-roles-and-invites) below. A secret you left empty or want to change later: `npx wrangler secret put HOMEASSISTANT_TOKEN` in a clone of your repository, or your Worker's **Settings** → **Variables and Secrets** in the dashboard, as type **Secret**.
+If Cloudflare asks for access to your GitHub account, it needs **All repositories** to create the copy; limit it to this one repository once the deploy works, as the starter's quick start says.
+
+Then follow the starter's [quick start](https://github.com/UseHousekey/housekey-starter#quick-start) from step 2: wait for the build, do the setup right away, turn on the update check (step 9 there: move `.github/ci.yml` to `.github/workflows/ci.yml`), and continue with [3. Roles and invites](#3-roles-and-invites) below. A secret you left empty or want to change later: `npx wrangler secret put HOMEASSISTANT_TOKEN` in a clone of your repository, or your Worker's **Settings** → **Variables and Secrets** in the dashboard, as type **Secret**.
 
 The connection to Home Assistant runs in Housekey's Durable Object and the device list is refreshed by a job once every 10 minutes; both come with the template, and the button sets them up. The module's README says what they cost on the [free plan](https://github.com/UseHousekey/housekey-home-assistant#free-plan).
 

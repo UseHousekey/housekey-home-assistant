@@ -1,3 +1,6 @@
+# Turned off on purpose: GitHub runs workflows only from .github/workflows/, and the Deploy to
+# Cloudflare button cannot copy files into that folder. Move this file to .github/workflows/ci.yml
+# to turn the check on (the README's quick start says how).
 name: CI
 
 on:
