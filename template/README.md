@@ -36,10 +36,10 @@ You need a free [Cloudflare](https://dash.cloudflare.com/sign-up) account and a 
 **Click "Deploy to Cloudflare".** Cloudflare copies this folder into a new repository of yours and sets up the build. In the form:
 
 - keep the suggested database name;
-- **SETUP_CODE**: a random code of 16 or more characters from your password manager, or empty (see the starter's [Finding the setup code](https://github.com/UseHousekey/housekey-starter#finding-the-setup-code));
+- **SETUP_CODE**: a random code of 16 or more characters from your password manager (see the starter's [Finding the setup code](https://github.com/UseHousekey/housekey-starter#finding-the-setup-code));
 - **HOMEASSISTANT_URL**: Home Assistant's `https://` address, only the scheme and host, such as `https://ha.example.com`;
 - **HOMEASSISTANT_TOKEN**: the token from step 1;
-- **HOMEASSISTANT_NOTIFY_SECRET**: empty for now; see [Notifications](#notifications);
+- **HOMEASSISTANT_NOTIFY_SECRET**: a random value of 32 or more characters, made as step 1 of [Notifications](#notifications) shows (the form doesn't accept it empty). Keep it in your password manager: Home Assistant needs the same value for notifications;
 - **LOCALE**: `en`, or `nl` for a Dutch interface;
 - turn off **Enable Preview builds** (the starter's [Updating](https://github.com/UseHousekey/housekey-starter#updating) says why).
 
@@ -53,7 +53,7 @@ The connection to Home Assistant runs in Housekey's Durable Object and the devic
 
 On the machine that runs Home Assistant, or another one on the same network. The starter's [Run with Docker](https://github.com/UseHousekey/housekey-starter#run-with-docker) lists what you need (Docker, a domain, ports 80 and 443) and explains the details; the steps for this template are:
 
-1. **Get the code** into a private repository of your own, so you can keep your changes and updates in it. Either make a folder with `npm create @housekey@latest my-home -- --template home-assistant` (needs Node 22.19 or later) and push it to a new private repository on GitHub or GitLab, or use the repository the Deploy button made if you started on Cloudflare. Then on the machine:
+1. **Get the code** into a private repository of your own, so you can keep your changes and updates in it. Either make a folder with `npm create @housekey@latest my-home -- --template home-assistant` (needs Node 22.19 or later) and push it to a new private repository on GitHub or GitLab, or use the repository the Deploy button made if you started on Cloudflare. Turn on its update check as step 9 of the starter's [quick start](https://github.com/UseHousekey/housekey-starter#quick-start) says. Then on the machine:
    ```sh
    git clone https://github.com/<you>/my-home
    cd my-home
@@ -85,7 +85,7 @@ Give yourself a role on your own page, then add people under **People**, tick th
 
 ## Notifications
 
-Home Assistant automations can send notifications to the phones of the household. Each person turns them on in the home app (**Notifications on this device**); on iPhone and iPad that works in the app on the home screen.
+Home Assistant automations can send notifications to the phones of the household. Each person turns them on in the home app (**Notifications on this device**); on iPhone and iPad that works in the app on the home screen. If you used the Deploy button, the secret from the form is already set: use the same value in step 3.
 
 1. **Make a secret** of at least 32 random characters, for example 40 characters from your password manager, or with one of:
 
