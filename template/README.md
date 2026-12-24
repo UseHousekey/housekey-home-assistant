@@ -4,7 +4,7 @@ This is your own [Housekey](https://github.com/UseHousekey/housekey) with the [H
 
 ![The home app on a phone: Alice's home with the garage door, the hall and a locked front door in light mode, and the kitchen and living room lights in dark mode](https://github.com/UseHousekey/housekey-home-assistant/raw/main/docs/images/home-app.webp)
 
-> **Status: pre-release.** This template installs Housekey and the module from npm, so it works once the `@housekey` packages are published.
+> **Status: 0.1, the first public release.** Expect changes before 1.0; the [changelog](https://github.com/UseHousekey/housekey/blob/main/CHANGELOG.md) says what each version changes and what you need to do.
 
 It is the [Housekey starter](https://github.com/UseHousekey/housekey-starter) with the Home Assistant module added and a home app instead of its Full house app:
 
