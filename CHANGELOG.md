@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-24
+
 The first release, for Housekey 0.1.
 
 ### Added
@@ -16,4 +18,5 @@ The first release, for Housekey 0.1.
 - **One connection to Home Assistant** while someone has the app open, with the token kept on the server, and a job that refreshes the list of labelled devices every 10 minutes.
 - **The template** in `template/`: a complete Housekey instance with this module and an example home app (devices by area, live, with controls per kind of device: a thermostat or airco with its target, on and off, mode, fan and swing in one tile, selects to choose from; slide to unlock, notifications; a one-time offer to add it to the home screen and a quiet Install line after that; a role given or taken while the app is open shows within about a second, also for someone who had none), for `npm create @housekey@latest my-home -- --template home-assistant` and its own Deploy to Cloudflare button. A guide for building your own app.
 
-[unreleased]: https://github.com/UseHousekey/housekey-home-assistant/commits/main
+[unreleased]: https://github.com/UseHousekey/housekey-home-assistant/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/UseHousekey/housekey-home-assistant/releases/tag/v0.1.0
